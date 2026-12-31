@@ -132,6 +132,8 @@ python -m http.server 8000
 
 All paths are relative, so it works fine from the `/Quiz/` sub-path.
 
+GitHub Pages caches CSS and JS for 10 minutes (`Cache-Control: max-age=600`). The HTML pages load their assets with a `?v=…` query string, so when you change any CSS or JS file, bump that string in all HTML files (`index.html`, `builder.html`, `present.html`, `key.html`) to make returning browsers fetch the new version immediately.
+
 ## Project layout
 
 ```
