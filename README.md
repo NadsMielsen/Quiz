@@ -12,8 +12,9 @@ Top 10 rounds (the default quiz type):
 Emoji rounds (e.g. the built-in *Den store emoji-nytårsquiz 2026*):
 
 - One emoji is revealed at a time; players guess what the emojis have in common.
-- A correct answer is worth **4 points after the first emoji**, 3 after the second, 2 after the third and 1 after the fourth.
+- Each revealed emoji is worth a different amount: a correct answer on the **first emoji scores 4 points**, on the second 3, on the third 2 and on the fourth 1. Players/teams are added to the emoji they answered on (drag them onto it, like dropping them on a Top 10 row).
 - Players or teams can also be docked points by hand (**−** / **+** on every card) — e.g. for a wrong guess.
+- An **answer key** page lists every answer at a glance, so the host can check guesses on their phone.
 
 No account, no backend, no build step — plain HTML, CSS and JavaScript.
 
@@ -21,9 +22,10 @@ No account, no backend, no build step — plain HTML, CSS and JavaScript.
 
 | Page | What it does |
 | --- | --- |
-| `index.html` | Your quiz library (saved in this browser). Create, import, present, edit, copy share link, export, duplicate, delete. |
+| `index.html` | Your quiz library (saved in this browser). Create, import, present, edit, copy share link, open the answer key, export, duplicate, delete. |
 | `builder.html` | Create/edit a Top 10 quiz: prompt, optional source/note, ten ranked answers (reorderable). Autosaves as you type. |
 | `present.html` | The big-screen display for both quiz types: reveal Top 10 answers (#1 → #10) or emojis one at a time, with the player rail and scoreboard. |
+| `key.html` | The **answer key**: every answer of a quiz at a glance, phone-friendly, for the host while presenting. |
 
 ## Presenting
 
@@ -33,8 +35,8 @@ No account, no backend, no build step — plain HTML, CSS and JavaScript.
 
 ### Emoji quizzes
 
-1. **Start quiz** (`Space`), then press `Space` / **Reveal emoji** to bring up the next emoji. Unrevealed emojis appear as sealed, striped slots, and a chip under the board shows what a correct answer is worth right now (4 pts after the 1st emoji, 3 after the 2nd, 2 after the 3rd, 1 after the 4th).
-2. When a player or team knows the answer, drag their card onto the emoji board (or tap the card, then tap the board). They score the current value and appear as a pill under the board, e.g. `Team 1 +4 · 1 emoji`. Each contestant can answer a question once; click a pill to take the points back.
+1. **Start quiz** (`Space`), then press `Space` / **Reveal emoji** to bring up the next emoji. Unrevealed emojis appear as sealed, striped slots; every revealed emoji shows what a correct answer on it is worth (`+4` on the 1st, `+3` on the 2nd, `+2` on the 3rd, `+1` on the 4th).
+2. When a player or team knows the answer, **drag their card onto the emoji they answered on** (or tap the card, then tap that emoji) — the same idea as dropping them on a Top 10 row. They score what that emoji is worth and appear as a pill under the board, e.g. `Team 1 +4 · emoji 2`. You can still add someone to an earlier emoji after later ones are revealed (a correct answer on the 1st emoji is always 4 points). Each contestant can answer a question once: dropping them on another emoji moves them there and re-scores them; click a pill to take the points back.
 3. When the fourth emoji is showing, `Space` reveals the answer (the question's category is shown above the board). `Reveal all` (or `A`) shows every emoji and the answer at once.
 
 Keyboard shortcuts:
@@ -46,6 +48,15 @@ Keyboard shortcuts:
 | `←` / `→` | Previous / next question |
 | `F` | Toggle fullscreen |
 | `Esc` | Cancel a picked-up player / a drag (or leave fullscreen) |
+
+### Answer key on your phone
+
+Every quiz has a read-only **answer key** at `key.html` — all the answers at a glance, made for a phone screen:
+
+- **Emoji quizzes:** questions grouped under their category, each with its emojis in reveal order and the answer text. **Top 10 quizzes:** the prompt, the source note and all ten answers in rank order.
+- **Open it** from the library (the eye button on a quiz card, opens in a new tab), from the Present start screen (**Answer key**), or from the eye icon in the Present top bar while presenting. The key is numbered the same way as the Present screen ("Question 12 of 39").
+- **To use it on your phone:** press **Copy link** on the answer-key page. The link packs the whole quiz into the URL (`key.html#q=…`), so it opens on any device — even for quizzes that only exist in your browser (like the built-in *Den store emoji-nytårsquiz 2026*). The built-ins are also installed automatically in any browser that opens the site: **My quizzes → eye button**.
+- The key shows every answer — keep it to the host, not on the big screen.
 
 ### Players, avatars and points
 
@@ -63,6 +74,7 @@ The right-hand side is the **player rail** — it stays visible for the whole qu
 Every player stays registered in the rail, but players can be grouped into **teams** — and a team then plays as a single contestant:
 
 - **Create a team** with **New team** at the bottom of the rail. Give it a name, tick the players who belong to it (players already on another team show that team's name and move over when ticked), and save. The team appears as its own card with a cluster of its members' avatars, and players who are on a team no longer have separate cards — they compete only as part of the team.
+- **Shuffle into teams** with **Shuffle teams**: enter how many teams to make (1 to the number of players not on a team). All players who are not already on a team are shuffled with the browser's cryptographic random generator into that many new teams, split as evenly as possible (team sizes differ by at most one). Existing teams are left untouched.
 - **A team plays as one contestant:** drag/tap the team card onto one answer per question exactly like a player. Team points belong to the team; its members don't score individually while grouped.
 - **Edit a team** with the button on its card: rename it, add or remove players, or **Dissolve team** (clears the team's points; its members go back to being individual players with the points they had before joining). A team left with no players is dissolved automatically on save. Player photos can be added or changed from the team dialog too.
 - Players not on any team stay in the rail as solo contestants, so teams and solo players can play side by side.
@@ -126,14 +138,16 @@ All paths are relative, so it works fine from the `/Quiz/` sub-path.
 index.html      home / quiz library
 builder.html    quiz editor (Top 10 quizzes)
 present.html    presentation mode (Top 10 and emoji quizzes)
+key.html        answer key for the host — every answer at a glance (phone-friendly; also opened via key.html#q=… links)
 data/builtin-quizzes.js  built-in quizzes (2026-quizzen, emoji quiz, demo), installed into the library once
 assets/emoji/   emoji pictures used by the emoji quiz (img: tokens in the quiz data)
 css/style.css   all styling (dark theme, responsive, presentation-first)
-js/store.js     data model (top10 + emoji quizzes), localStorage library + player roster + teams, import/export, share links
+js/store.js     data model (top10 + emoji quizzes), localStorage library + player roster + teams, import/export, share links + answer-key links
 js/ui.js        DOM helper, inline SVG icons, toast, confirm dialog, clipboard, avatar image resizing
-js/home.js      home page logic
+js/home.js      home page logic (library cards, tools incl. answer key)
 js/builder.js   builder logic
-js/present.js   present mode logic (reveal, emoji board, navigation, player rail, teams, drag & drop scoring, manual ± points, avatars, fullscreen)
+js/key.js       answer key page (emoji quiz grouped by category; Top 10 lists)
+js/present.js   present mode logic (reveal, emoji board with per-emoji targets, navigation, player rail, teams, drag & drop scoring, manual ± points, avatars, fullscreen)
 ```
 
 ### Quiz JSON format
@@ -184,5 +198,6 @@ Emoji quizzes use the same envelope with `"type": "emoji"`:
 - `credit` is an optional line under the title on the start screen.
 - `emojis` holds 1–8 tokens in reveal order: a literal emoji, or `img:<file>` for a bundled picture in `assets/emoji/`.
 - `category` is optional and shown above the board; `answer` is the headline revealed at the end.
-- Scoring: with N emojis, a correct answer after the k-th emoji scores N − k + 1 points (at least 1). Nothing can be scored before the first emoji is revealed.
-- Session state for emoji quizzes lives in the same session object (`emoji: { <questionIndex>: { shown, answer, solves: [{ id, pts, shown }] } }`); manual ± points are stored in `adjust: { <contestantId>: n }` for both quiz types.
+- Scoring: with N emojis, a correct answer on the k-th emoji scores N − k + 1 points (at least 1). A contestant can only be added to an emoji that has been revealed, and only once per question (moving them to another emoji re-scores them).
+- Session state for emoji quizzes lives in the same session object (`emoji: { <questionIndex>: { shown, answer, solves: [{ id, pts, shown }] } }`, where `shown` on a solve is the 1-based number of the emoji it was scored on); manual ± points are stored in `adjust: { <contestantId>: n }` for both quiz types.
+- The answer key (`key.html`) is derived from the same quiz data; `QuizStore.keyLink(quiz)` builds its `key.html#q=…` link.

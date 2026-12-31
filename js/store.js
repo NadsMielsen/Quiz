@@ -314,6 +314,14 @@
     return url.href;
   }
 
+  /** Answer-key link (key.html#q=…): the quiz is packed into the URL, so it opens on a phone too. */
+  function keyLink(quiz) {
+    const url = new URL('key.html', location.href);
+    url.search = '';
+    url.hash = 'q=' + encodeQuiz(quiz);
+    return url.href;
+  }
+
   // ---------- players (roster with avatars, kept across quiz nights) ----------
   function normalizePlayer(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -377,6 +385,19 @@
       return true;
     } catch (e) {
       return false;
+    }
+  }
+
+  // ---------- reset ----------
+  /** Deletes every key this app keeps in localStorage and sessionStorage (quizzes, built-ins' seen list, players, teams, photos, scores). */
+  function deleteAllData() {
+    for (const storage of [window.localStorage, window.sessionStorage]) {
+      try {
+        for (let i = storage.length - 1; i >= 0; i--) {
+          const key = storage.key(i);
+          if (key && key.indexOf('top10quiz:') === 0) storage.removeItem(key);
+        }
+      } catch (e) { /* storage unavailable — ignore */ }
     }
   }
 
@@ -450,6 +471,8 @@
     encodeQuiz: encodeQuiz,
     decodeQuiz: decodeQuiz,
     shareLink: shareLink,
+    keyLink: keyLink,
+    deleteAllData: deleteAllData,
     installBuiltins: installBuiltins,
   };
 })();

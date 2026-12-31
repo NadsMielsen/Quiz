@@ -64,6 +64,7 @@
       ),
       h('div', { class: 'quiz-card-tools' },
         toolBtn('link', 'Copy share link', 'link'),
+        toolBtn('eye', 'Answer key (new tab)', 'key'),
         toolBtn('download', 'Export as JSON', 'export'),
         toolBtn('copy', 'Duplicate', 'duplicate'),
         toolBtn('trash', 'Delete', 'delete', true)
@@ -85,7 +86,9 @@
     const quiz = id ? Store.getQuiz(id) : null;
     if (!quiz) { render(); return; }
 
-    if (action === 'link') {
+    if (action === 'key') {
+      window.open(Store.keyLink(quiz), '_blank', 'noopener');
+    } else if (action === 'link') {
       const ok = await copyText(Store.shareLink(quiz));
       toast(ok ? 'Share link copied' : 'Could not copy the link', ok ? 'success' : 'error');
     } else if (action === 'export') {
@@ -111,6 +114,18 @@
   });
 
   document.getElementById('btn-import').addEventListener('click', () => fileInput.click());
+
+  document.getElementById('btn-delete-all').addEventListener('click', async () => {
+    const yes = await confirmDialog({
+      title: 'Delete all data?',
+      message: 'This permanently deletes all quizzes, players, teams, photos and scores stored in this browser, and restores the built-in quizzes. It cannot be undone.',
+      confirmLabel: 'Delete everything',
+      danger: true,
+    });
+    if (!yes) return;
+    Store.deleteAllData();
+    window.location.replace('index.html');
+  });
 
   fileInput.addEventListener('change', async () => {
     const files = Array.from(fileInput.files || []);

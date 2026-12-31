@@ -9,7 +9,7 @@
   const avatarInput = document.getElementById('avatar-file');
   const SEALED_WIDTHS = ['42%', '34%', '48%', '32%', '40%', '36%', '46%', '34%', '38%', '44%'];
   const HINT_DEFAULT = 'Drag a player or team onto the answer they guessed — or tap one, then tap the answer.';
-  const HINT_EMOJI = 'Drag a player or team onto the emoji board when they get it — or tap one, then tap the board.';
+  const HINT_EMOJI = 'Drag a player or team onto the emoji they answered on — or tap one, then tap the emoji.';
 
   let quiz = null;
   let shared = false;
@@ -279,6 +279,9 @@
   // ---------- emoji quiz ----------
   function isEmojiQuiz() { return quiz.type === 'emoji'; }
 
+  /** Link to the phone-friendly answer key — the quiz is packed into the URL, so it works on any device. */
+  function keyHref() { return 'key.html#q=' + Store.encodeQuiz(quiz); }
+
   /** Per-question emoji progress: how many emojis are shown, is the answer revealed, who has answered. */
   function emojiState(qi) {
     if (!state.emoji) state.emoji = {};
@@ -292,35 +295,36 @@
   }
 
   /**
-   * Points for naming what the emojis have in common when `shown` emojis are on the board:
-   * 4 for the 1st emoji, 3 for the 2nd, 2 for the 3rd, 1 for the 4th — in general total − shown + 1 (min 1).
-   * Nothing is scored before the first emoji is revealed.
+   * Points for answering on emoji number `emojiNo` (1-based): the 1st emoji is worth 4, the 2nd 3,
+   * the 3rd 2 and the 4th 1 — in general total − emojiNo + 1 (at least 1).
+   * A solve stores the emoji it was scored on in `shown`.
    */
-  function emojiPointsAt(qi, shown) {
-    if (shown < 1) return 0;
+  function emojiPointsAt(qi, emojiNo) {
+    if (emojiNo < 1) return 0;
     const total = quiz.questions[qi].emojis.length;
-    return Math.max(1, total - shown + 1);
+    return Math.max(1, total - emojiNo + 1);
   }
 
-  function solvedIn(qi, contestantId) {
-    return emojiState(qi).solves.some(s => s.id === contestantId);
-  }
-
-  /** Emoji quiz: a contestant answers the current question — worth whatever is left at the current reveal level. */
-  function assignEmoji(contestantId) {
+  /**
+   * Emoji quiz: add a contestant to the emoji they answered on (1-based, must be revealed).
+   * Each contestant answers a question once — dropping them on another emoji moves them there
+   * and their points become what that emoji is worth.
+   */
+  function assignEmoji(contestantId, emojiNo) {
     if (!isEmojiQuiz() || !contestantById(contestantId)) return;
     const qi = state.qIndex;
     const st = emojiState(qi);
-    const pts = emojiPointsAt(qi, st.shown);
-    if (pts < 1) {
-      toast('Reveal an emoji first — the score depends on how many emojis were needed', 'error');
-      return;
+    emojiNo = parseInt(emojiNo, 10);
+    if (!(emojiNo >= 1 && emojiNo <= st.shown)) return;
+    const pts = emojiPointsAt(qi, emojiNo);
+    const existing = st.solves.find(s => s.id === contestantId);
+    if (existing) {
+      if (existing.shown === emojiNo) return;
+      existing.shown = emojiNo;
+      existing.pts = pts;
+    } else {
+      st.solves.push({ id: contestantId, pts: pts, shown: emojiNo });
     }
-    if (st.solves.some(s => s.id === contestantId)) {
-      toast(contestantById(contestantId).name + ' already got this one');
-      return;
-    }
-    st.solves.push({ id: contestantId, pts: pts, shown: st.shown });
     saveSession();
     refreshEmoji(-1);
     refreshRoster();
@@ -428,8 +432,8 @@
       strip.appendChild(scorePill(label, pts + (pts === 1 ? ' pt' : ' pts'), k === 1 ? 'hot' : ''));
     }
     const rule = maxN === 4
-      ? ['they score ', h('strong', null, '4 points after the first emoji'), ', 3 after the second, 2 after the third and 1 after the fourth']
-      : ['they score ', h('strong', null, maxN + ' points if they only need the first emoji'), ', one point less for each extra emoji'];
+      ? ['they score ', h('strong', null, '4 points on the first emoji'), ', 3 on the second, 2 on the third and 1 on the fourth']
+      : ['they score ', h('strong', null, maxN + ' points on the first emoji'), ', one point less for each later emoji'];
     return h('div', { class: 'start-screen' },
       h('p', { class: 'eyebrow' }, 'Emoji quiz'),
       h('h1', { class: 'start-title' }, quiz.title || 'Untitled quiz'),
@@ -437,7 +441,7 @@
       h('p', { class: 'start-sub' }, n === 1 ? '1 question' : n + ' questions'),
       strip,
       h('p', { class: 'rules-line' },
-        'One emoji is revealed at a time. When a player or team knows what the emojis have in common, drag them onto the emoji board: ',
+        'One emoji is revealed at a time. When a player or team knows what the emojis have in common, drag them onto the emoji they answered on: ',
         rule,
         '. A ', h('strong', null, 'wrong guess'), ' can be penalised with the ', h('strong', null, '− button'), ' on the player card.'
       ),
@@ -447,9 +451,15 @@
       h('p', { class: 'start-foot' },
         'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, Space reveals the next emoji.'
       ),
-      shared
-        ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
-        : null
+      h('div', { class: 'start-links' },
+        h('a', {
+          class: 'btn btn-ghost btn-sm', id: 'start-key-link', href: keyHref(), target: '_blank', rel: 'noopener',
+          title: 'Open the answer key in a new tab — or copy its link on the next page to use it on your phone',
+        }, icon('eye', 15), 'Answer key'),
+        shared
+          ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
+          : null
+      )
     );
   }
 
@@ -479,9 +489,15 @@
       h('p', { class: 'start-foot' },
         'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, drag players or teams onto the answers they guessed.'
       ),
-      shared
-        ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
-        : null
+      h('div', { class: 'start-links' },
+        h('a', {
+          class: 'btn btn-ghost btn-sm', id: 'start-key-link', href: keyHref(), target: '_blank', rel: 'noopener',
+          title: 'Open the answer key in a new tab — or copy its link on the next page to use it on your phone',
+        }, icon('eye', 15), 'Answer key'),
+        shared
+          ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
+          : null
+      )
     );
   }
 
@@ -540,6 +556,11 @@
       ),
       progressEl(),
       h('div', { class: 'present-top-right' },
+        h('a', {
+          class: 'icon-btn', id: 'key-btn', href: keyHref(), target: '_blank', rel: 'noopener',
+          title: 'Answer key — opens in a new tab (copy its link to use it on your phone)',
+          'aria-label': 'Open the answer key in a new tab',
+        }, icon('eye', 18)),
         h('button', {
           class: 'icon-btn', id: 'fs-btn', type: 'button', 'data-action': 'fullscreen',
           title: 'Fullscreen (F)', 'aria-label': 'Toggle fullscreen',
@@ -672,36 +693,34 @@
     const list = q.emojis || [];
     const n = list.length;
     const st = emojiState(qi);
-    const pts = emojiPointsAt(qi, st.shown);
 
-    // The board is the drop target: revealed emojis sit next to sealed "hidden" slots
-    const board = h('div', {
-      class: 'emoji-board' + (pts > 0 ? ' can-drop' : ''),
-      id: 'emoji-board',
-      'data-slots': String(n),
-    });
+    // Revealed emojis are the drop targets (like the revealed rows in a Top 10 quiz): each one shows
+    // what it is worth, and adding a player/team to it awards exactly that.
+    const board = h('div', { class: 'emoji-board' + (st.shown > 0 ? ' has-revealed' : ''), id: 'emoji-board', 'data-slots': String(n) });
     for (let i = 0; i < n; i++) {
+      const emojiNo = i + 1;
       if (i < st.shown) {
-        board.appendChild(h('span', { class: 'emoji-slot revealed' + (i === justIndex ? ' just' : ''), 'data-slot': String(i + 1) },
-          emojiGlyphEl(list[i])));
+        const pts = emojiPointsAt(qi, emojiNo);
+        board.appendChild(h('span', {
+          class: 'emoji-slot revealed' + (i === justIndex ? ' just' : ''),
+          'data-slot': String(emojiNo),
+          title: 'Emoji ' + emojiNo + ' · a correct answer here is worth ' + pts + (pts === 1 ? ' pt' : ' pts'),
+        },
+          emojiGlyphEl(list[i]),
+          h('span', { class: 'emoji-slot-pts' + (emojiNo === 1 ? ' hot' : ''), 'aria-hidden': 'true' }, '+' + pts)
+        ));
       } else {
-        board.appendChild(h('span', { class: 'emoji-slot locked', 'data-slot': String(i + 1), 'aria-label': 'Hidden emoji' },
+        board.appendChild(h('span', { class: 'emoji-slot locked', 'data-slot': String(emojiNo), 'aria-label': 'Hidden emoji' },
           icon('lock', 24)));
       }
     }
 
-    let worth;
-    if (st.shown < 1) {
-      worth = h('p', { class: 'emoji-worth idle', id: 'emoji-worth' },
-        icon('lock', 14), 'Reveal an emoji — then a correct answer scores ' + n + (n === 1 ? ' pt' : ' pts'));
-    } else {
-      worth = h('p', { class: 'emoji-worth' + (st.shown === 1 ? ' gold' : ''), id: 'emoji-worth' },
-        icon('sparkles', 15),
-        st.shown >= n ? 'All ' + n + ' emojis shown: ' : 'Correct right now: ',
-        '+' + pts + (pts === 1 ? ' pt' : ' pts'),
-        st.shown < n ? h('small', null, 'after ' + st.shown + ' of ' + n + ' emojis') : null
-      );
-    }
+    const worth = h('p', { class: 'emoji-worth' + (st.shown < 1 ? ' idle' : ''), id: 'emoji-worth' },
+      icon(st.shown < 1 ? 'lock' : 'sparkles', 15),
+      st.shown < 1
+        ? 'Reveal an emoji — then add a player or team to the emoji they answered on'
+        : 'Add a player or team to the emoji they answered on'
+    );
 
     const answer = st.answer
       ? h('div', { class: 'emoji-answer revealed', id: 'emoji-answer' },
@@ -721,13 +740,13 @@
         solves.appendChild(h('button', {
           class: 'row-player solve-pill', type: 'button',
           'data-action': 'unemoji', 'data-player': s.id,
-          title: 'Remove ' + c.name + ' (scored +' + s.pts + (s.pts === 1 ? ' pt' : ' pts') + ' after ' + s.shown + (s.shown === 1 ? ' emoji' : ' emojis') + ')',
+          title: 'Remove ' + c.name + ' (on emoji ' + s.shown + ', worth +' + s.pts + (s.pts === 1 ? ' pt' : ' pts') + ')',
           'aria-label': 'Remove ' + c.name + ' from this question',
         },
           contestantAvatarEl(c, 'avatar-sm'),
           h('span', { class: 'row-player-name' }, c.name),
           h('span', { class: 'solve-pts' }, '+' + s.pts),
-          h('span', { class: 'solve-when' }, s.shown + (s.shown === 1 ? ' emoji' : ' emojis'))
+          h('span', { class: 'solve-when' }, 'emoji ' + s.shown)
         ));
       }
     }
@@ -780,7 +799,7 @@
         )
       ),
       h('p', { class: 'present-hint' },
-        'One emoji at a time  ·  ', h('b', null, '1st emoji = ' + n + (n === 1 ? ' pt' : ' pts')), '  ·  2nd = ' + Math.max(1, n - 1) + ' pts  ·  …  ·  ', h('b', null, 'wrong guess → use − on the card')
+        'Drop them on the emoji they answered on  ·  ', h('b', null, '1st emoji = ' + n + (n === 1 ? ' pt' : ' pts')), '  ·  2nd = ' + Math.max(1, n - 1) + ' pts  ·  …  ·  ', h('b', null, 'wrong guess → use − on the card')
       )
     );
   }
@@ -799,7 +818,10 @@
         ),
         h('p', { class: 'rail-hint', id: 'rail-hint' }, isEmojiQuiz() ? HINT_EMOJI : HINT_DEFAULT),
         rosterListEl(),
-        h('button', { class: 'btn btn-soft btn-block rail-new-team', type: 'button', 'data-action': 'new-team', title: 'Group players into a team that plays as one contestant' }, icon('users', 15), 'New team'),
+        h('div', { class: 'rail-team-actions' },
+          h('button', { class: 'btn btn-soft rail-new-team', type: 'button', 'data-action': 'new-team', title: 'Group players into a team that plays as one contestant' }, icon('users', 15), 'New team'),
+          h('button', { class: 'btn btn-soft rail-new-team', type: 'button', 'data-action': 'shuffle-teams', title: 'Shuffle all players who are not on a team into random, evenly sized teams' }, icon('sparkles', 15), 'Shuffle teams')
+        ),
         h('div', { class: 'rail-foot' },
           h('button', { class: 'link-btn', type: 'button', 'data-action': 'reset-scores' }, 'Reset scores')
         )
@@ -840,12 +862,12 @@
     }
     if (!items.length) {
       list.appendChild(h('li', { class: 'roster-empty' }, isEmojiQuiz()
-        ? 'No players yet. Add the people in the room — then drag a player or team onto the emoji board when they get it.'
+        ? 'No players yet. Add the people in the room — then drag a player or team onto the emoji they answered on.'
         : 'No players yet. Add the people in the room — then drag them onto the answer they guessed.'));
       return list;
     }
     const dragTitle = isEmojiQuiz()
-      ? 'Drag onto the emoji board when they get it — or tap, then tap the board'
+      ? 'Drag onto the emoji they answered on — or tap, then tap the emoji'
       : 'Drag onto a revealed answer — or tap, then tap the answer';
     items.forEach((c, i) => {
       const leader = i === 0 && c.total > 0;
@@ -947,7 +969,7 @@
       const c = armedPlayerId ? contestantById(armedPlayerId) : null;
       hint.textContent = c
         ? (isEmojiQuiz()
-            ? 'Now tap the emoji board if ' + c.name + ' got it. (Esc to cancel)'
+            ? 'Now tap the emoji ' + c.name + ' answered on. (Esc to cancel)'
             : 'Now tap the answer ' + c.name + ' guessed. (Esc to cancel)')
         : (isEmojiQuiz() ? HINT_EMOJI : HINT_DEFAULT);
       hint.classList.toggle('armed', !!c);
@@ -987,7 +1009,7 @@
       ghost: null,
       badge: null,
       overRow: null,
-      overBoard: null,
+      overSlot: null,   // emoji quiz: the revealed emoji slot under the pointer
     };
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -1006,8 +1028,8 @@
     moveGhost(e.clientX, e.clientY);
     const under = document.elementFromPoint(e.clientX, e.clientY);
     if (isEmojiQuiz()) {
-      const board = under && under.closest ? under.closest('#emoji-board') : null;
-      setDropBoard(board && app.contains(board) ? board : null);
+      const slot = under && under.closest ? under.closest('.emoji-slot.revealed') : null;
+      setDropSlot(slot && app.contains(slot) ? slot : null);
     } else {
       const row = under && under.closest ? under.closest('.top-item.revealed') : null;
       setDropRow(row && app.contains(row) ? row : null);
@@ -1028,9 +1050,13 @@
     const shell = app.querySelector('.present-shell');
     if (shell) shell.classList.add('is-dragging');
     if (isEmojiQuiz()) {
-      // Only the emoji board is a drop target, and only once an emoji has been revealed
-      const board = document.getElementById('emoji-board');
-      if (board && board.classList.contains('can-drop')) board.classList.add('drop-ready');
+      // Every revealed emoji is a drop target; the one this contestant is already on is marked as the origin
+      for (const slot of app.querySelectorAll('#emoji-board .emoji-slot.revealed')) slot.classList.add('drop-ready');
+      const mine = emojiState(state.qIndex).solves.find(s => s.id === drag.playerId);
+      if (mine) {
+        const origin = app.querySelector('#emoji-board .emoji-slot.revealed[data-slot="' + mine.shown + '"]');
+        if (origin) origin.classList.add('drop-origin');
+      }
       return;
     }
     for (const row of app.querySelectorAll('.top-item.revealed')) row.classList.add('drop-ready');
@@ -1041,23 +1067,21 @@
     }
   }
 
-  /** Emoji quiz drag feedback: highlight the board and preview the points at the current reveal level. */
-  function setDropBoard(board) {
-    if (!drag || drag.overBoard === board) return;
-    if (drag.overBoard) drag.overBoard.classList.remove('drop-hover');
-    drag.overBoard = board;
+  /** Emoji quiz drag feedback: highlight the emoji under the pointer and preview what it is worth. */
+  function setDropSlot(slot) {
+    if (!drag || drag.overSlot === slot) return;
+    if (drag.overSlot) drag.overSlot.classList.remove('drop-hover');
+    drag.overSlot = slot;
     const c = contestantById(drag.playerId);
-    if (board) {
-      const qi = state.qIndex;
-      const shown = emojiState(qi).shown;
-      const pts = emojiPointsAt(qi, shown);
-      const solved = solvedIn(qi, drag.playerId);
-      const valid = pts >= 1 && !solved; // only a new, scoreable answer highlights the board as a drop target
-      board.classList.toggle('drop-hover', valid);
-      drag.ghost.classList.toggle('over', valid);
-      if (solved) drag.badge.textContent = c ? c.name + ' already got this one' : '';
-      else if (pts < 1) drag.badge.textContent = 'Reveal an emoji first';
-      else drag.badge.textContent = '+' + pts + (pts === 1 ? ' pt' : ' pts') + ' · after ' + shown + (shown === 1 ? ' emoji' : ' emojis');
+    if (slot) {
+      slot.classList.add('drop-hover');
+      const emojiNo = parseInt(slot.dataset.slot, 10);
+      const pts = emojiPointsAt(state.qIndex, emojiNo);
+      const origin = slot.classList.contains('drop-origin');
+      drag.badge.textContent = origin
+        ? 'Already on emoji ' + emojiNo
+        : 'Emoji ' + emojiNo + ' · +' + pts + (pts === 1 ? ' pt' : ' pts');
+      drag.ghost.classList.add('over');
     } else {
       drag.ghost.classList.remove('over');
       drag.badge.textContent = c ? c.name : '';
@@ -1125,8 +1149,8 @@
     if (d.overRow) {
       const rank = parseInt(d.overRow.dataset.rank, 10);
       assignPlayer(state.qIndex, rank - 1, d.playerId);
-    } else if (d.overBoard) {
-      assignEmoji(d.playerId);
+    } else if (d.overSlot) {
+      assignEmoji(d.playerId, d.overSlot.dataset.slot);
     }
   }
 
@@ -1416,6 +1440,144 @@
     nameInput.select();
   }
 
+  // ---------- random team shuffle ----------
+  /** Unbiased random integer in [0, maxExclusive) from the browser's cryptographic RNG. */
+  function randomInt(maxExclusive) {
+    const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive; // reject the tail that would bias the modulo
+    const buf = new Uint32Array(1);
+    let value;
+    do {
+      crypto.getRandomValues(buf);
+      value = buf[0];
+    } while (value >= limit);
+    return value % maxExclusive;
+  }
+
+  /** Returns a cryptographically shuffled copy of the list (Fisher–Yates with unbiased random indices). */
+  function shuffledCopy(list) {
+    const out = list.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  /** Shuffles every player who is not on a team into teamCount new teams whose sizes differ by at most one. */
+  function shuffleSoloPlayersIntoTeams(teamCount) {
+    const solo = roster.filter(p => !p.teamId);
+    const n = solo.length;
+    if (!(teamCount >= 1 && teamCount <= n)) return false;
+    const order = shuffledCopy(solo);
+    const newTeams = [];
+    for (let i = 0; i < teamCount; i++) {
+      const team = { id: Store.newId('t'), name: nextTeamName() };
+      teams.push(team);
+      newTeams.push(team);
+    }
+    // Round-robin over the shuffled order: teams differ by at most one player.
+    order.forEach((p, i) => { p.teamId = newTeams[i % teamCount].id; });
+    persistTeams();
+    if (!Store.savePlayers(roster)) toast('Could not save the player list in this browser', 'error');
+    if (armedPlayerId && !contestantById(armedPlayerId)) armedPlayerId = null;
+    refreshRoster();
+    if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
+    toast(teamCount + (teamCount === 1 ? ' team' : ' teams') + ' created', 'success');
+    return true;
+  }
+
+  /** Dialog: enter how many teams to split the players who are not on a team into. */
+  function openShuffleDialog() {
+    const solo = roster.filter(p => !p.teamId);
+    const n = solo.length;
+    if (!n) {
+      toast(roster.length ? 'Every player is already on a team' : 'Add some players first', 'error');
+      return;
+    }
+    let closed = false;
+    let dialog = null;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      if (teamDialogCloser === finish) teamDialogCloser = null;
+      if (dialog && dialog.open) dialog.close();
+      if (dialog) dialog.remove();
+    };
+
+    const countInput = h('input', {
+      class: 'input shuffle-count-input', id: 'shuffle-count-input', type: 'number',
+      min: 1, max: n, step: 1, inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Number of teams',
+    });
+    countInput.value = String(Math.min(2, n));
+    const preview = h('p', { class: 'shuffle-preview', id: 'shuffle-preview' });
+    const error = h('p', { class: 'shuffle-error', id: 'shuffle-error', role: 'alert' });
+
+    const readCount = () => {
+      const raw = String(countInput.value).trim();
+      if (!/^\d+$/.test(raw)) return null;
+      const k = parseInt(raw, 10);
+      return k >= 1 && k <= n ? k : null;
+    };
+    const updatePreview = () => {
+      const k = readCount();
+      error.textContent = '';
+      if (k === null) {
+        preview.textContent = 'Enter a whole number from 1 to ' + n + '.';
+        return;
+      }
+      const base = Math.floor(n / k);
+      const extra = n % k;
+      const sizes = [];
+      for (let i = 0; i < k; i++) sizes.push(base + (i < extra ? 1 : 0));
+      preview.textContent = n + ' players → ' + k + (k === 1 ? ' team' : ' teams') + ': ' + sizes.join(' + ');
+    };
+
+    const cancelBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Cancel');
+    cancelBtn.addEventListener('click', finish);
+    const shuffleBtn = h('button', { class: 'btn btn-primary', type: 'button' }, icon('sparkles', 15), 'Shuffle');
+    const doShuffle = () => {
+      const k = readCount();
+      if (k === null) {
+        error.textContent = 'Enter a whole number from 1 to ' + n + '.';
+        countInput.focus();
+        return;
+      }
+      finish();
+      shuffleSoloPlayersIntoTeams(k);
+    };
+    shuffleBtn.addEventListener('click', doShuffle);
+    countInput.addEventListener('input', updatePreview);
+    countInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); doShuffle(); }
+    });
+
+    dialog = h('dialog', { class: 'dialog team-dialog shuffle-dialog' },
+      h('div', { class: 'dialog-card team-dialog-card' },
+        h('h2', null, 'Shuffle into teams'),
+        h('p', { class: 'team-dialog-hint' }, 'All players who are not already on a team are shuffled randomly and split as evenly as possible. Existing teams stay as they are.'),
+        h('p', { class: 'shuffle-players' }, solo.map(p => p.name).join(', ')),
+        h('label', { class: 'field-label', htmlFor: 'shuffle-count-input' }, 'Number of teams (1-' + n + ')'),
+        countInput,
+        preview,
+        error,
+        h('div', { class: 'dialog-actions team-dialog-actions' },
+          h('span', { class: 'team-dialog-spacer' }),
+          cancelBtn,
+          shuffleBtn
+        )
+      )
+    );
+    dialog.addEventListener('cancel', e => { e.preventDefault(); finish(); });
+    dialog.addEventListener('click', e => { if (e.target === dialog) finish(); });
+    teamDialogCloser = finish;
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    updatePreview();
+    countInput.focus();
+  }
+
   async function resetScores() {
     const yes = await confirmDialog({
       title: 'Reset scores?',
@@ -1542,6 +1704,7 @@
         case 'player-remove': removePlayer(actionEl.dataset.player); break;
         case 'player-photo': requestPhoto(actionEl.dataset.player); break;
         case 'new-team': openTeamDialog(null); break;
+        case 'shuffle-teams': openShuffleDialog(); break;
         case 'team-edit': openTeamDialog(actionEl.dataset.player); break;
         case 'reset-scores': resetScores(); break;
         case 'play-again': playAgain(); break;
@@ -1560,13 +1723,18 @@
     }
     if (armedPlayerId) {
       if (isEmojiQuiz()) {
+        // Tap a revealed emoji to add the picked player/team to it (locked emojis keep the selection)
         const board = target.closest('#emoji-board');
-        if (board && app.contains(board)) {
-          const pid = armedPlayerId;
-          armedPlayerId = null;
-          assignEmoji(pid);
-          updateArmedUi();
+        if (!board || !app.contains(board)) return;
+        const slot = target.closest('.emoji-slot.revealed');
+        if (!slot) {
+          toast('Tap the emoji they answered on' + (target.closest('.emoji-slot.locked') ? ' — that one is still hidden' : ''), 'error');
+          return;
         }
+        const pid = armedPlayerId;
+        armedPlayerId = null;
+        assignEmoji(pid, slot.dataset.slot);
+        updateArmedUi();
         return;
       }
       const row = target.closest('.top-item.revealed');
