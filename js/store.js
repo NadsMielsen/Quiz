@@ -4,7 +4,6 @@
 
   const LIB_KEY = 'top10quiz:library:v1';
   const SEEN_KEY = 'top10quiz:builtin-seen:v1';
-  const LEGACY_SEED_KEY = 'top10quiz:seeded:v1'; // set by older versions that only seeded the demo quiz
   const ROSTER_KEY = 'top10quiz:roster:v1';
   const TEAMS_KEY = 'top10quiz:teams:v1';
   const ITEM_COUNT = 10;
@@ -414,13 +413,17 @@
         try { seen = JSON.parse(rawSeen); } catch (e) { seen = null; }
       }
       const lib = readLibrary();
-      if (!Array.isArray(seen)) {
-        seen = [];
-        // Libraries created before built-ins existed already contain the demo quiz.
-        if (localStorage.getItem(LEGACY_SEED_KEY) || lib.length) seen.push('q_builtin_demo');
-      }
+      if (!Array.isArray(seen)) seen = [];
       const base = Date.now();
       let changed = false;
+      // The old built-in demo quiz is no longer shipped: remove its untouched copy from existing libraries.
+      const demoIdx = lib.findIndex(x => x.id === 'q_builtin_demo');
+      if (demoIdx >= 0 && lib[demoIdx].createdAt === lib[demoIdx].updatedAt) {
+        lib.splice(demoIdx, 1);
+        changed = true;
+      }
+      const demoSeen = seen.indexOf('q_builtin_demo');
+      if (demoSeen >= 0) seen.splice(demoSeen, 1);
       builtins.forEach((raw, i) => {
         const q = normalizeQuiz(raw);
         if (seen.indexOf(q.id) >= 0) return;

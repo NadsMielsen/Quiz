@@ -102,10 +102,8 @@ Built-in quizzes ship with the app and are installed into the library once (dele
   | 11 | Sinfuls 10 frækkeste byer i 2026 | Dansk · sex & forbrug (Sinful, Året der gik 2026 — sexlegetøj pr. indbygger) |
   | 12 | FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026) | Dansk · sex & internet (FindErotik Indblik, Danskernes sexliv i tal 2026 — Google-søgedata) |
 
-  Every question's source line is shown under the prompt on the big screen. Where sources tie or define things specially, the note says so (e.g. Tetris and Minecraft share 1st and Skyrim and The Witcher 3 share 9th among best-selling games; Netflix ranks seasons separately). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
+  Every question's source line is shown under the prompt on the big screen, so it must never name an answer. Where sources tie or define things specially, the note says so without giving the entries away (e.g. tied ranks among best-selling games and among the most-searched sex-toy words, and that Netflix ranks seasons separately). Things left out of a list for a specific reason are noted instead (e.g. that Google gives no search figures for “vibrator” and “dildo”, so they cannot appear in that top 10). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
 - **Den store emoji-nytårsquiz 2026** — an **emoji quiz** with 39 rebuses in four categories (*Det så og lyttede vi til* · *Det handler om politik & samfund* · *Det sport & godt* · *Det var talk of the town*), imported from the deck and answer sheet by Nicolai Adamsen & Stine Olsen. Every question has four emojis and an answer headline; where the deck used an emoji picture (flags, newer emojis) the picture ships in `assets/emoji/`. Emoji quizzes can be presented, shared, exported, duplicated and deleted like any other quiz; they are not edited in the Top 10 builder (their card has no **Edit** button, and opening `builder.html?id=…` redirects to Present), so a built-in emoji edition is replaced by bumping its `id`/`replaces` like the 2026 quiz.
-- **Demo quiz** — the original two-question example (illustrative data).
-
 Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
 
 ## Sharing and moving quizzes
@@ -141,7 +139,7 @@ index.html      home / quiz library
 builder.html    quiz editor (Top 10 quizzes)
 present.html    presentation mode (Top 10 and emoji quizzes)
 key.html        answer key for the host — every answer at a glance (phone-friendly; also opened via key.html#q=… links)
-data/builtin-quizzes.js  built-in quizzes (2026-quizzen, emoji quiz, demo), installed into the library once
+data/builtin-quizzes.js  built-in quizzes (2026-quizzen, emoji quiz), installed into the library once
 assets/emoji/   emoji pictures used by the emoji quiz (img: tokens in the quiz data)
 css/style.css   all styling (dark theme, responsive, presentation-first)
 js/store.js     data model (top10 + emoji quizzes), localStorage library + player roster + teams, import/export, share links + answer-key links

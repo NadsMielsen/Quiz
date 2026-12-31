@@ -1,14 +1,13 @@
 /* Built-in quizzes. They are copied into the browser's quiz library once
    (see QuizStore.installBuiltins).
-   - q_builtin_2026_v8: Top 10 quiz (editable in the builder); v8 adds two Denmark 2026 themes
-     (Sinful's "frækkeste byer" and FindErotik's most-Googled sex toy words)
+   - q_builtin_2026_v9: Top 10 quiz (editable in the builder); v8 added two Denmark 2026 themes
+     (Sinful's "frækkeste byer" and FindErotik's most-Googled sex toy words); v9 keeps answers out of the source notes
    - q_builtin_emoji_2026: emoji rebus quiz, imported from "Den store emoji-nytårsquiz 2026"
-     by Nicolai Adamsen & Stine Olsen. Emoji tokens prefixed with "img:" live in assets/emoji/.
-   - q_builtin_demo: small Top 10 demo */
+     by Nicolai Adamsen & Stine Olsen. Emoji tokens prefixed with "img:" live in assets/emoji/. */
 window.BUILTIN_QUIZZES = [
   {
-    id: 'q_builtin_2026_v8',
-    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4', 'q_builtin_2026_v5', 'q_builtin_2026_v6', 'q_builtin_2026_v7'], // older editions; swapped out if untouched
+    id: 'q_builtin_2026_v9',
+    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4', 'q_builtin_2026_v5', 'q_builtin_2026_v6', 'q_builtin_2026_v7', 'q_builtin_2026_v8'], // older editions; swapped out if untouched
     title: '2026-quizzen',
     questions: [
       {
@@ -116,7 +115,7 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_07',
         prompt: 'De 10 bedst sælgende computerspil nogensinde (2026)',
-        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); Tetris og Minecraft deler 1.-pladsen, Skyrim og Witcher 3 deler 9.-pladsen',
+        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); flere spil deler 1.-pladsen, og flere deler 9.-pladsen',
         items: [
           'Tetris',
           'Minecraft',
@@ -201,7 +200,7 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_12',
         prompt: 'FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026)',
-        note: 'Kilde: FindErotik Indblik · Danskernes sexliv i tal 2026 (Google Ads-søgedata, nov. 2024-okt. 2026; sexdukke, glidecreme og fleshlight deler 4.-6.-pladsen, womanizer og strap on deler 9.-10.-pladsen; »vibrator« og »dildo« indgår ikke, fordi Google ikke opgiver tal for dem)',
+        note: 'Kilde: FindErotik Indblik · Danskernes sexliv i tal 2026 (Google Ads-søgedata, nov. 2024-okt. 2026; flere ord deler 4.-6.-pladsen og 9.-10.-pladsen). Vigtigt: »vibrator« og »dildo« indgår ikke i listen, fordi Google ikke opgiver søgetal for dem',
         items: [
           'Lingeri (14.800/md.)',
           'Sexlegetøj (8.100/md.)',
@@ -456,46 +455,6 @@ window.BUILTIN_QUIZZES = [
         category: 'Det var talk of the town',
         emojis: ['💻', '🛒', '🥩', 'img:ice.png'],
         answer: 'Hackerangreb rammer kølediske og frysere i svenske supermarkeder.',
-      },
-    ],
-  },
-  {
-    id: 'q_builtin_demo',
-    title: 'Demo quiz',
-    questions: [
-      {
-        id: 'qq_demo_01',
-        prompt: 'Most-streamed songs on Spotify of all time',
-        note: 'Demo data · replace with your own list',
-        items: [
-          'Blinding Lights – The Weeknd',
-          'Shape of You – Ed Sheeran',
-          'Someone You Loved – Lewis Capaldi',
-          'As It Was – Harry Styles',
-          'Sunflower – Post Malone & Swae Lee',
-          'One Dance – Drake',
-          'Believer – Imagine Dragons',
-          'Perfect – Ed Sheeran',
-          'Stay – The Kid LAROI & Justin Bieber',
-          'Dance Monkey – Tones and I',
-        ],
-      },
-      {
-        id: 'qq_demo_02',
-        prompt: 'Highest-grossing films of all time',
-        note: 'Demo data · replace with your own list',
-        items: [
-          'Avatar',
-          'Avengers: Endgame',
-          'Avatar: The Way of Water',
-          'Titanic',
-          'Ne Zha 2',
-          'Star Wars: The Force Awakens',
-          'Avengers: Infinity War',
-          'Spider-Man: No Way Home',
-          'Inside Out 2',
-          'Jurassic World',
-        ],
       },
     ],
   },
