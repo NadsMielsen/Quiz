@@ -326,6 +326,17 @@
       builtins.forEach((raw, i) => {
         const q = normalizeQuiz(raw);
         if (seen.indexOf(q.id) >= 0) return;
+        // Swap out an older edition this built-in replaces — but only if that
+        // edition is untouched (never edited/saved in the builder).
+        if (Array.isArray(raw.replaces)) {
+          for (const oldId of raw.replaces) {
+            const idx = lib.findIndex(x => x.id === oldId);
+            if (idx >= 0 && lib[idx].createdAt === lib[idx].updatedAt) {
+              lib.splice(idx, 1);
+              changed = true;
+            }
+          }
+        }
         if (!lib.some(x => x.id === q.id)) {
           // Earlier entries in the built-in list sort first in the library.
           q.createdAt = q.updatedAt = new Date(base - i * 1000).toISOString();

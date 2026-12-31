@@ -49,24 +49,24 @@ Players and their photos live in `localStorage` (`top10quiz:roster:v1`) so the s
 
 Two quizzes ship with the app and are installed into the library once (deleting them later doesn't bring them back):
 
-- **Året 2026** — a 12-question year-in-review quiz with a Danish/global mix. Every question has 10 ranked answers and a source line shown under the prompt on the big screen:
+- **2026-quizzen** — a 12-question general-knowledge quiz built around broad, guessable themes (as of 2026, with a Danish/global mix). Every question has 10 ranked answers and a source line shown under the prompt on the big screen:
 
   | # | Question | Theme |
   | --- | --- | --- |
-  | 1 | De 10 mest streamede sange i Danmark i 2026 | Dansk · musik (Spotify Wrapped DK) |
-  | 2 | De 10 mest indtjenende film i verden i 2026 | Global · film (verdensomspændende billetindtægter) |
-  | 3 | De 10 mest streamede sange i verden på Spotify i 2026 | Global · musik (Spotify Wrapped) |
-  | 4 | EM i håndbold 2026: Slutstillingens 10 bedste lande | Dansk · sport (Danmark vandt guld hjemme i Herning) |
-  | 5 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped DK) |
-  | 6 | VM i fodbold 2026: Turneringens 10 mest scorende spillere | Global · sport (Golden Boot) |
-  | 7 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (valget 24. marts 2026) |
-  | 8 | Eurovision 2026: De 10 lande, der sluttede højest | Europæisk · musik (Danmark blev nr. 7) |
-  | 9 | Tour de France 2026: De 10 bedste i den samlede stilling | Global · sport (Mattias Skjelmose nr. 6) |
-  | 10 | De 10 mest streamede artister i verden på Spotify i 2026 | Global · musik (Spotify Wrapped) |
-  | 11 | Superligaen 2025/26: Slutstillingens 10 bedste hold | Dansk · sport (AGF tog guldet) |
-  | 12 | Vinter-OL 2026: De 10 lande med flest guldmedaljer | Global · sport (Milano-Cortina) |
+  | 1 | Danmarks 10 største byer (2026) | Dansk · geografi (Danmarks Statistik) |
+  | 2 | De 10 mest streamede sange i Danmark i 2026 | Dansk · musik (Spotify Wrapped DK) |
+  | 3 | Verdens 10 mest folkerige lande (2026) | Global · geografi (FN, UN WPP 2024) |
+  | 4 | De 10 mest indtjenende film nogensinde (2026) | Global · film (Box Office Mojo) |
+  | 5 | De 10 mest streamede sange nogensinde på Spotify (2026) | Global · musik (Spotify) |
+  | 6 | Forbes' 10 rigeste personer i verden (2026) | Global · erhverv (Forbes, marts 2026) |
+  | 7 | Netflix' 10 mest sete serier nogensinde (2026) | Global · streaming (Netflix Tudum) |
+  | 8 | De 10 mest abonnerede YouTube-kanaler i verden (2026) | Global · internet (Wikipedia/Social Blade) |
+  | 9 | De 10 bedst sælgende computerspil nogensinde (2026) | Global · gaming (Wikipedia) |
+  | 10 | Danmarks 10 største virksomheder (2026) | Dansk · erhverv (Børsen Top 1000) |
+  | 11 | Danskernes 10 mest populære hunderacer (2025) | Dansk · dyr (Dansk Hunderegister) |
+  | 12 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
 
-  The lists were compiled from public 2026 sources (Spotify Wrapped 2026, Box Office Mojo, IOC, FIFA, EHF, EBU, Danmarks Statistik, Superligaen/Tour de France). Ties are ordered as the official source does — e.g. Olympic medal table by gold, then silver, then bronze — and each question's source line says so. Double-check anything before the quiz night, and edit freely in the builder.
+  The themes are chosen so most people can name several likely top-10 entries even without knowing the exact ranking. Lists were compiled from public sources (Danmarks Statistik, Spotify, UN, Box Office Mojo, Forbes, Netflix Tudum, Wikipedia/Social Blade, Børsen, Dansk Hunderegister). Where sources tie, the note on the question explains the order (e.g. Tetris and Minecraft share 1st among best-selling games; Netflix ranks seasons separately). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
 - **Demo quiz** — the original two-question example (illustrative data).
 
 Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
