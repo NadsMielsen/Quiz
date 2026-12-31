@@ -38,12 +38,21 @@ Keyboard shortcuts:
 The right-hand side is the **player rail** — it stays visible for the whole quiz.
 
 - **Add players** with the field at the top of the rail. Each player gets a coloured initials avatar, or upload a photo with the camera button on their card (the photo is centre-cropped to a square and stored as a small thumbnail). Click the camera button again to replace it.
-- **Award points by dragging:** drag a player card from the rail onto a revealed answer in the Top 10 list. The row lights up with the points it is worth (e.g. `#7 · +7 pts`); drop it and the player is attached to that answer with an avatar pill and the rank's points. Each player can hold one answer per question — dragging them to a different answer moves their points. Drag works with mouse, touch and pen.
-- **Tap alternative:** tap a player card (it highlights), then tap the revealed answer they guessed. `Esc` cancels.
-- **Undo:** click a player's pill on an answer to remove them from it. **Remove** (`×` on the card) deletes a player and their points; **Reset scores** zeroes everyone but keeps names and photos.
-- Totals update in the rail as you go (leader in gold) and the final screen shows a podium with avatars. **Play again** resets reveals and points but keeps the players.
+- **Award points by dragging:** drag a player (or team) card from the rail onto a revealed answer in the Top 10 list. The row lights up with the points it is worth (e.g. `#7 · +7 pts`); drop it and the contestant is attached to that answer with an avatar pill and the rank's points. Each contestant can hold one answer per question — dragging them to a different answer moves their points. Drag works with mouse, touch and pen.
+- **Tap alternative:** tap a player/team card (it highlights), then tap the revealed answer they guessed. `Esc` cancels.
+- **Undo:** click a contestant's pill on an answer to remove them from it. **Remove** (`×` on a solo player's card) deletes a player and their points; **Reset scores** zeroes everyone but keeps names, teams and photos.
+- Totals update in the rail as you go (leader in gold) and the final screen shows a podium with avatars. **Play again** resets reveals and points but keeps the players and teams.
 
-Players and their photos live in `localStorage` (`top10quiz:roster:v1`) so the same group is ready for the next quiz night. Scores are per quiz session in `sessionStorage`, so a refresh keeps them but a new tab starts with a clean score.
+### Playing in teams
+
+Every player stays registered in the rail, but players can be grouped into **teams** — and a team then plays as a single contestant:
+
+- **Create a team** with **New team** at the bottom of the rail. Give it a name, tick the players who belong to it (players already on another team show that team's name and move over when ticked), and save. The team appears as its own card with a cluster of its members' avatars, and players who are on a team no longer have separate cards — they compete only as part of the team.
+- **A team plays as one contestant:** drag/tap the team card onto one answer per question exactly like a player. Team points belong to the team; its members don't score individually while grouped.
+- **Edit a team** with the button on its card: rename it, add or remove players, or **Dissolve team** (clears the team's points; its members go back to being individual players with the points they had before joining). A team left with no players is dissolved automatically on save. Player photos can be added or changed from the team dialog too.
+- Players not on any team stay in the rail as solo contestants, so teams and solo players can play side by side.
+
+Players (`top10quiz:roster:v1`, including each player's `teamId`) and teams (`top10quiz:teams:v1`) live in `localStorage`, so the same group and teams are ready for the next quiz night. Scores are per quiz session in `sessionStorage`, so a refresh keeps them but a new tab starts with a clean score.
 
 ## Built-in quizzes
 

@@ -8,16 +8,18 @@
   const app = document.getElementById('app');
   const avatarInput = document.getElementById('avatar-file');
   const SEALED_WIDTHS = ['42%', '34%', '48%', '32%', '40%', '36%', '46%', '34%', '38%', '44%'];
-  const HINT_DEFAULT = 'Drag a player onto the answer they guessed — or tap a player, then tap the answer.';
+  const HINT_DEFAULT = 'Drag a player or team onto the answer they guessed — or tap one, then tap the answer.';
 
   let quiz = null;
   let shared = false;
   let state = null;
-  let roster = [];            // players + avatar photos (persisted in localStorage)
+  let roster = [];            // players + avatar photos + teamId (persisted in localStorage)
+  let teams = [];             // teams {id, name}; a team plays as one contestant
   let sessionKey = null;
-  let armedPlayerId = null;   // player picked with a click, waiting for an answer tap
+  let armedPlayerId = null;   // contestant (player or team) picked with a click, waiting for an answer tap
   let drag = null;            // pointer drag in progress
   let photoTargetId = null;   // player whose photo is being chosen
+  let teamDialogCloser = null; // closes the open team dialog (null when none is open)
 
   // =====================================================================
   // Boot: resolve the quiz (from a share link or from the local library)
@@ -48,6 +50,13 @@
 
     sessionKey = 'top10quiz:session:v1:' + (shared ? 'shared:' : '') + quiz.id;
     roster = Store.listPlayers();
+    teams = Store.listTeams();
+    // Drop team links whose team no longer exists
+    let fixedLinks = false;
+    for (const p of roster) {
+      if (p.teamId && !teams.some(t => t.id === p.teamId)) { p.teamId = ''; fixedLinks = true; }
+    }
+    if (fixedLinks) Store.savePlayers(roster);
     state = loadSession();
 
     app.addEventListener('click', onClick);
@@ -82,7 +91,9 @@
         d.revealed[qi] = Array.from({ length: 10 }, (_, i) => arr[i] === true);
       }
 
-      const ids = new Set(roster.map(p => p.id));
+      // Assignments may belong to a team or to a solo player (players on a team don't compete alone)
+      const ids = new Set(teams.map(t => t.id));
+      for (const p of roster) if (!p.teamId) ids.add(p.id);
       const clean = {};
       if (raw.assignments && typeof raw.assignments === 'object') {
         for (const key of Object.keys(raw.assignments)) {
@@ -123,24 +134,46 @@
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   }
 
-  // ---------- roster + scoring ----------
+  // ---------- roster, teams + scoring ----------
   function playerById(id) { return roster.find(p => p.id === id) || null; }
+  function teamById(id) { return teams.find(t => t.id === id) || null; }
+  function teamMembers(teamId) { return roster.filter(p => p.teamId === teamId); }
 
-  function totalFor(playerId) {
+  /**
+   * Contestants are who compete: every team, plus every player who is not on a team.
+   * A team plays as a single contestant (one answer per question, own score).
+   */
+  function contestantById(id) {
+    const team = teamById(id);
+    if (team) return { id: team.id, kind: 'team', name: team.name, team: team, members: teamMembers(team.id) };
+    const player = playerById(id);
+    if (player && !player.teamId) return { id: player.id, kind: 'player', name: player.name, player: player };
+    return null;
+  }
+
+  function totalFor(contestantId) {
     let total = 0;
     for (const key of Object.keys(state.assignments)) {
-      if (state.assignments[key].includes(playerId)) total += parseInt(key.split(':')[1], 10) + 1;
+      if (state.assignments[key].includes(contestantId)) total += parseInt(key.split(':')[1], 10) + 1;
     }
     return total;
   }
 
-  function sortedPlayers() {
-    return roster
-      .map((p, i) => ({ id: p.id, name: p.name, photo: p.photo, total: totalFor(p.id), order: i }))
-      .sort((a, b) => b.total - a.total || a.order - b.order);
+  /** Teams and solo players together, highest score first (ties keep creation/add order). */
+  function contestantList() {
+    const list = [];
+    let order = 0;
+    for (const t of teams) {
+      list.push({ id: t.id, kind: 'team', name: t.name, team: t, members: teamMembers(t.id), total: totalFor(t.id), order: order++ });
+    }
+    for (const p of roster) {
+      if (p.teamId) continue;
+      list.push({ id: p.id, kind: 'player', name: p.name, player: p, total: totalFor(p.id), order: order++ });
+    }
+    return list.sort((a, b) => b.total - a.total || a.order - b.order);
   }
 
-  /** Rank index (0-based) this player is assigned to in question qi, or -1. */
+  /** Rank index (0-based) this contestant is assigned to in question qi, or -1. */
   function assignedIndexFor(qi, playerId) {
     for (let i = 0; i < 10; i++) {
       const ids = state.assignments[qi + ':' + i];
@@ -149,9 +182,9 @@
     return -1;
   }
 
-  /** Awards answer ii (0-based) of question qi to a player. Each player can hold one answer per question. */
+  /** Awards answer ii (0-based) of question qi to a contestant (solo player or team). Each contestant can hold one answer per question. */
   function assignPlayer(qi, ii, playerId) {
-    if (!playerById(playerId)) return;
+    if (!contestantById(playerId)) return;
     if (qi !== state.qIndex || ii < 0 || ii > 9) return;
     if (!revealedOf(qi)[ii]) return; // only revealed answers can be awarded
     for (let i = 0; i < 10; i++) {
@@ -207,6 +240,27 @@
     return el;
   }
 
+  /** Team avatar: up to three overlapping member avatars, a "+N" chip, or a placeholder when empty. */
+  function teamClusterEl(members, cls) {
+    cls = cls || 'avatar-md';
+    const wrap = h('span', { class: 'avatar-cluster' });
+    const shown = members.slice(0, 3);
+    if (!shown.length) {
+      wrap.appendChild(h('span', { class: 'avatar avatar-md team-empty', title: 'No players on this team yet' }, icon('users', 16)));
+      return wrap;
+    }
+    for (const m of shown) wrap.appendChild(avatarEl(m, cls));
+    if (members.length > shown.length) wrap.appendChild(h('span', { class: 'cluster-more' }, '+' + (members.length - shown.length)));
+    return wrap;
+  }
+
+  /** Avatar for a contestant: the player's avatar, or the team cluster. */
+  function contestantAvatarEl(c, cls) {
+    if (!c) return null;
+    if (c.kind === 'team') return teamClusterEl(c.members || [], cls || 'avatar-md');
+    return avatarEl(c.player, cls);
+  }
+
   // =====================================================================
   // Views
   // =====================================================================
@@ -252,7 +306,7 @@
         'Start quiz', icon('play', 22), h('kbd', null, 'Space')
       ),
       h('p', { class: 'start-foot' },
-        'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, drag players onto the answers they guessed.'
+        'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, drag players or teams onto the answers they guessed.'
       ),
       shared
         ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
@@ -261,7 +315,7 @@
   }
 
   function viewEnd() {
-    const players = sortedPlayers();
+    const players = contestantList();
     const body = [];
     if (players.length) {
       const top = players[0].total;
@@ -269,7 +323,7 @@
       body.push(h('div', { class: 'podium' },
         players.map((p, i) => h('div', { class: 'podium-row' + (i === 0 && top > 0 ? ' winner' : '') },
           h('span', { class: 'podium-rank' }, String(i + 1)),
-          avatarEl(p, 'avatar-sm'),
+          contestantAvatarEl(p, 'avatar-sm'),
           h('span', { class: 'podium-name' }, p.name),
           h('span', { class: 'podium-pts' }, p.total + ' pts')
         ))
@@ -350,14 +404,14 @@
     if (!ids || !ids.length) return null;
     const wrap = h('span', { class: 'row-players' });
     for (const id of ids) {
-      const p = playerById(id);
-      if (!p) continue;
+      const c = contestantById(id);
+      if (!c) continue;
       wrap.appendChild(h('button', {
         class: 'row-player', type: 'button',
         'data-action': 'unassign', 'data-key': qi + ':' + ii, 'data-player': id,
-        title: 'Remove ' + p.name + ' from #' + (ii + 1) + ' (−' + (ii + 1) + (ii === 0 ? ' pt' : ' pts') + ')',
-        'aria-label': 'Remove ' + p.name + ' from number ' + (ii + 1),
-      }, avatarEl(p, 'avatar-sm'), h('span', { class: 'row-player-name' }, p.name)));
+        title: 'Remove ' + c.name + ' from #' + (ii + 1) + ' (−' + (ii + 1) + (ii === 0 ? ' pt' : ' pts') + ')',
+        'aria-label': 'Remove ' + c.name + ' from number ' + (ii + 1),
+      }, contestantAvatarEl(c, 'avatar-sm'), h('span', { class: 'row-player-name' }, c.name)));
     }
     return wrap;
   }
@@ -437,6 +491,7 @@
         ),
         h('p', { class: 'rail-hint', id: 'rail-hint' }, HINT_DEFAULT),
         rosterListEl(),
+        h('button', { class: 'btn btn-soft btn-block rail-new-team', type: 'button', 'data-action': 'new-team', title: 'Group players into a team that plays as one contestant' }, icon('users', 15), 'New team'),
         h('div', { class: 'rail-foot' },
           h('button', { class: 'link-btn', type: 'button', 'data-action': 'reset-scores' }, 'Reset scores')
         )
@@ -444,25 +499,51 @@
     );
   }
 
+  /** The rail list: team cards (contestants) and solo player cards, best score first. */
   function rosterListEl() {
     const list = h('ol', { class: 'roster', id: 'roster' });
-    const players = sortedPlayers();
-    if (!players.length) {
+    const items = contestantList();
+    if (!items.length) {
       list.appendChild(h('li', { class: 'roster-empty' }, 'No players yet. Add the people in the room — then drag them onto the answer they guessed.'));
       return list;
     }
-    players.forEach((p, i) => {
-      const leader = i === 0 && p.total > 0;
-      const selected = armedPlayerId === p.id;
+    items.forEach((c, i) => {
+      const leader = i === 0 && c.total > 0;
+      const selected = armedPlayerId === c.id;
+      const classes = 'player-card' + (c.kind === 'team' ? ' team-card' : '') + (selected ? ' selected' : '') + (leader ? ' leader' : '');
+
+      if (c.kind === 'team') {
+        const names = c.members.map(m => m.name).join(', ');
+        list.appendChild(h('li', {
+          class: classes,
+          'data-player': c.id,
+          title: (names ? names + ' — ' : '') + 'Drag onto a revealed answer — or tap, then tap the answer',
+        },
+          teamClusterEl(c.members, 'avatar-md'),
+          h('span', { class: 'player-meta' },
+            h('span', { class: 'player-name' }, c.name),
+            h('span', { class: 'player-pts' }, String(c.total), ' ', h('small', null, 'pts'))
+          ),
+          h('span', { class: 'player-tools' },
+            h('button', {
+              class: 'tool-btn', type: 'button', 'data-action': 'team-edit', 'data-player': c.id,
+              title: 'Edit ' + c.name, 'aria-label': 'Edit team ' + c.name,
+            }, icon('users', 15))
+          )
+        ));
+        return;
+      }
+
+      const p = c.player;
       list.appendChild(h('li', {
-        class: 'player-card' + (selected ? ' selected' : '') + (leader ? ' leader' : ''),
+        class: classes,
         'data-player': p.id,
         title: 'Drag onto a revealed answer — or tap, then tap the answer',
       },
         avatarEl(p, 'avatar-md'),
         h('span', { class: 'player-meta' },
           h('span', { class: 'player-name' }, p.name),
-          h('span', { class: 'player-pts' }, String(p.total), ' ', h('small', null, 'pts'))
+          h('span', { class: 'player-pts' }, String(c.total), ' ', h('small', null, 'pts'))
         ),
         h('span', { class: 'player-tools' },
           h('button', {
@@ -512,9 +593,9 @@
     if (shell) shell.classList.toggle('armed', !!armedPlayerId);
     const hint = document.getElementById('rail-hint');
     if (hint) {
-      const p = armedPlayerId ? playerById(armedPlayerId) : null;
-      hint.textContent = p ? 'Now tap the answer ' + p.name + ' guessed. (Esc to cancel)' : HINT_DEFAULT;
-      hint.classList.toggle('armed', !!p);
+      const c = armedPlayerId ? contestantById(armedPlayerId) : null;
+      hint.textContent = c ? 'Now tap the answer ' + c.name + ' guessed. (Esc to cancel)' : HINT_DEFAULT;
+      hint.classList.toggle('armed', !!c);
     }
     for (const card of app.querySelectorAll('.player-card')) {
       card.classList.toggle('selected', card.dataset.player === armedPlayerId);
@@ -522,7 +603,7 @@
   }
 
   function toggleArmed(playerId) {
-    if (!playerById(playerId)) return;
+    if (!contestantById(playerId)) return;
     armedPlayerId = armedPlayerId === playerId ? null : playerId;
     updateArmedUi();
   }
@@ -573,10 +654,10 @@
   function startDragVisual() {
     drag.active = true;
     if (armedPlayerId) { armedPlayerId = null; updateArmedUi(); }
-    const player = playerById(drag.playerId);
-    drag.badge = h('span', { class: 'drag-ghost-badge' }, player ? player.name : '');
+    const c = contestantById(drag.playerId);
+    drag.badge = h('span', { class: 'drag-ghost-badge' }, c ? c.name : '');
     drag.ghost = h('div', { class: 'drag-ghost', 'aria-hidden': 'true' },
-      player ? avatarEl(player, 'avatar-xl') : null,
+      c ? contestantAvatarEl(c, 'avatar-xl') : null,
       drag.badge
     );
     document.body.appendChild(drag.ghost);
@@ -601,7 +682,7 @@
     if (!drag || drag.overRow === row) return;
     if (drag.overRow) drag.overRow.classList.remove('drop-hover');
     drag.overRow = row;
-    const player = playerById(drag.playerId);
+    const c = contestantById(drag.playerId);
     if (row) {
       row.classList.add('drop-hover');
       const rank = parseInt(row.dataset.rank, 10);
@@ -612,7 +693,7 @@
       drag.ghost.classList.add('over');
     } else {
       drag.ghost.classList.remove('over');
-      drag.badge.textContent = player ? player.name : '';
+      drag.badge.textContent = c ? c.name : '';
     }
   }
 
@@ -717,7 +798,7 @@
       toast('That name is already in the player list', 'error');
       return false;
     }
-    roster.push({ id: Store.newId('p'), name: name.slice(0, 24), photo: '' });
+    roster.push({ id: Store.newId('p'), name: name.slice(0, 24), photo: '', teamId: '' });
     if (!Store.savePlayers(roster)) toast('Could not save the player list in this browser', 'error');
     refreshRoster();
     return true;
@@ -738,10 +819,179 @@
     refreshList(-1);
   }
 
+  // ---------- teams ----------
+  function nextTeamName() {
+    const taken = new Set(teams.map(t => t.name.toLowerCase()));
+    let n = teams.length + 1;
+    while (taken.has(('team ' + n).toLowerCase())) n++;
+    return 'Team ' + n;
+  }
+
+  function persistTeams() {
+    if (!Store.saveTeams(teams)) toast('Could not save the teams in this browser', 'error');
+  }
+
+  /** Removes a team; its members stay in the roster as individual players again. */
+  function dissolveTeam(teamId) {
+    if (!teamById(teamId)) return;
+    teams = teams.filter(t => t.id !== teamId);
+    persistTeams();
+    for (const p of roster) if (p.teamId === teamId) p.teamId = '';
+    Store.savePlayers(roster);
+    for (const key of Object.keys(state.assignments)) {
+      const left = state.assignments[key].filter(id => id !== teamId);
+      if (left.length) state.assignments[key] = left; else delete state.assignments[key];
+    }
+    saveSession();
+    if (armedPlayerId === teamId) armedPlayerId = null;
+    refreshRoster();
+    refreshList(-1);
+  }
+
+  /** Dialog to create or edit a team: its name and which players belong to it. */
+  function openTeamDialog(teamId) {
+    const existing = teamId ? teamById(teamId) : null;
+    const isNew = !existing;
+    const teamKey = existing ? existing.id : Store.newId('t');
+    const picked = new Set(existing ? teamMembers(existing.id).map(p => p.id) : []);
+    let closed = false;
+
+    const nameInput = h('input', {
+      class: 'input', id: 'team-name-input', type: 'text', maxlength: 30,
+      placeholder: 'Team name', autocomplete: 'off', 'aria-label': 'Team name',
+    });
+    nameInput.value = existing ? existing.name : nextTeamName();
+
+    const countEl = h('span', { class: 'team-pick-count' }, picked.size + ' selected');
+    const rowsWrap = h('div', { class: 'team-pick-list' });
+    if (!roster.length) {
+      rowsWrap.appendChild(h('p', { class: 'team-pick-empty' }, 'No players yet. Close this and add the players with the field in the sidebar first.'));
+    }
+    for (const p of roster) {
+      const other = p.teamId && p.teamId !== teamKey ? teamById(p.teamId) : null;
+      const av = avatarEl(p, 'avatar-sm');
+      av.dataset.avatarFor = p.id;
+      const row = h('button', {
+        class: 'pick-row' + (picked.has(p.id) ? ' on' : ''), type: 'button',
+        'aria-pressed': picked.has(p.id) ? 'true' : 'false',
+      },
+        av,
+        h('span', { class: 'pick-name' }, p.name),
+        other ? h('span', { class: 'pick-tag', title: 'Moves here from ' + other.name }, other.name) : null,
+        h('span', { class: 'pick-check' }, icon(picked.has(p.id) ? 'check' : 'plus', 15))
+      );
+      row.addEventListener('click', () => {
+        if (picked.has(p.id)) picked.delete(p.id); else picked.add(p.id);
+        row.classList.toggle('on', picked.has(p.id));
+        row.setAttribute('aria-pressed', picked.has(p.id) ? 'true' : 'false');
+        row.querySelector('.pick-check').replaceChildren(icon(picked.has(p.id) ? 'check' : 'plus', 15));
+        countEl.textContent = picked.size + ' selected';
+      });
+      const camBtn = h('button', {
+        class: 'tool-btn pick-cam', type: 'button',
+        title: p.photo ? 'Change photo' : 'Add photo', 'aria-label': (p.photo ? 'Change photo for ' : 'Add photo for ') + p.name,
+      }, icon('camera', 15));
+      camBtn.addEventListener('click', () => requestPhoto(p.id));
+      rowsWrap.appendChild(h('div', { class: 'pick-item' }, row, camBtn));
+    }
+
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      if (teamDialogCloser === finish) teamDialogCloser = null;
+      if (dialog.open) dialog.close();
+      document.body.appendChild(avatarInput); // back out of the dialog before it is removed
+      dialog.remove();
+    };
+    teamDialogCloser = finish;
+
+    const dissolveBtn = isNew ? null : h('button', { class: 'btn btn-ghost btn-danger-ghost', type: 'button' }, 'Dissolve team');
+    if (dissolveBtn) {
+      dissolveBtn.addEventListener('click', async () => {
+        const members = teamMembers(existing.id);
+        const ok = await confirmDialog({
+          title: 'Dissolve “' + existing.name + '”?',
+          message: members.length
+            ? 'The team is removed and its points are cleared. ' + members.map(m => m.name).join(', ') + (members.length === 1 ? ' stays' : ' stay') + ' in the player list as ' + (members.length === 1 ? 'an individual player.' : 'individual players.')
+            : 'The team is removed.',
+          confirmLabel: 'Dissolve team',
+          danger: true,
+        });
+        if (!ok) return;
+        dissolveTeam(existing.id);
+        finish();
+      });
+    }
+
+    const cancelBtn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Cancel');
+    cancelBtn.addEventListener('click', finish);
+
+    const saveBtn = h('button', { class: 'btn btn-primary', type: 'button' }, isNew ? 'Create team' : 'Save team');
+    const saveTeam = () => {
+      const name = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 30) || (existing ? existing.name : nextTeamName());
+      let team = existing;
+      if (isNew) {
+        team = { id: teamKey, name: name };
+        teams.push(team);
+      } else {
+        team.name = name;
+      }
+      persistTeams();
+      for (const p of roster) {
+        if (picked.has(p.id)) { if (p.teamId !== team.id) p.teamId = team.id; }
+        else if (p.teamId === team.id) p.teamId = '';
+      }
+      Store.savePlayers(roster);
+      if (!isNew && teamMembers(team.id).length === 0) {
+        dissolveTeam(team.id); // nobody left on it
+      } else {
+        if (armedPlayerId && !contestantById(armedPlayerId)) armedPlayerId = null;
+        refreshRoster();
+        refreshList(-1); // answer pills show the team's name / avatar cluster
+      }
+      finish();
+    };
+    saveBtn.addEventListener('click', saveTeam);
+    nameInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); saveTeam(); }
+    });
+
+    const dialog = h('dialog', { class: 'dialog team-dialog' },
+      h('div', { class: 'dialog-card team-dialog-card' },
+        h('h2', null, isNew ? 'New team' : 'Edit team'),
+        h('p', { class: 'team-dialog-hint' }, 'A team plays as one contestant: it gives one answer per question and scores the points itself.'),
+        h('label', { class: 'field-label', htmlFor: 'team-name-input' }, 'Team name'),
+        nameInput,
+        h('div', { class: 'team-pick-head' },
+          h('span', { class: 'field-label' }, 'Players on the team'),
+          countEl
+        ),
+        rowsWrap,
+        h('div', { class: 'dialog-actions team-dialog-actions' },
+          dissolveBtn,
+          h('span', { class: 'team-dialog-spacer' }),
+          cancelBtn,
+          saveBtn
+        )
+      )
+    );
+    dialog.addEventListener('cancel', e => {
+      e.preventDefault();
+      // A file input inside the dialog fires its own "cancel" when the picker is dismissed – ignore it
+      if (e.target === dialog) finish();
+    });
+    dialog.addEventListener('click', e => { if (e.target === dialog) finish(); });
+    dialog.appendChild(avatarInput); // keep the file picker inside the modal so photo buttons work
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    nameInput.focus();
+    nameInput.select();
+  }
+
   async function resetScores() {
     const yes = await confirmDialog({
       title: 'Reset scores?',
-      message: 'Every player goes back to 0 points. Players and photos stay in the list.',
+      message: 'Every player and team goes back to 0 points. Players, teams and photos stay.',
       confirmLabel: 'Reset scores',
       danger: true,
     });
@@ -795,6 +1045,17 @@
   }
 
   // ---------- avatar uploads ----------
+  /** While the team dialog is open, swap the avatar previews of a player who just got a photo. */
+  function refreshDialogAvatars(playerId) {
+    const p = playerById(playerId);
+    if (!p) return;
+    for (const el of document.querySelectorAll('.team-dialog [data-avatar-for="' + playerId + '"]')) {
+      const fresh = avatarEl(p, 'avatar-sm');
+      fresh.dataset.avatarFor = playerId;
+      el.replaceWith(fresh);
+    }
+  }
+
   function requestPhoto(playerId) {
     if (!playerById(playerId)) return;
     photoTargetId = playerId;
@@ -816,6 +1077,7 @@
       if (!Store.savePlayers(roster)) toast('The photo could not be saved (browser storage is full)', 'error');
       refreshRoster();
       refreshList(-1);
+      refreshDialogAvatars(player.id);
       toast('Photo saved for ' + player.name, 'success');
     } catch (err) {
       toast(err && err.message ? err.message : 'Could not read that image', 'error');
@@ -840,6 +1102,8 @@
         case 'unassign': unassignPlayer(actionEl.dataset.key, actionEl.dataset.player); break;
         case 'player-remove': removePlayer(actionEl.dataset.player); break;
         case 'player-photo': requestPhoto(actionEl.dataset.player); break;
+        case 'new-team': openTeamDialog(null); break;
+        case 'team-edit': openTeamDialog(actionEl.dataset.player); break;
         case 'reset-scores': resetScores(); break;
         case 'play-again': playAgain(); break;
         case 'save-shared': saveShared(); break;
@@ -884,6 +1148,16 @@
   function onKeyDown(e) {
     if (!state || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key;
+    // A modal dialog is open: it handles its own keys (Escape closes the team dialog, confirm dialog handles itself)
+    const openDialogs = document.querySelectorAll('dialog[open]');
+    if (openDialogs.length) {
+      const top = openDialogs[openDialogs.length - 1];
+      if (key === 'Escape' && top.classList.contains('team-dialog') && teamDialogCloser) {
+        e.preventDefault();
+        teamDialogCloser();
+      }
+      return;
+    }
     if (isTyping(e.target)) {
       // Esc leaves the player-name field so keyboard shortcuts work again
       if (key === 'Escape' && e.target.id === 'add-player-input') e.target.blur();

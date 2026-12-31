@@ -6,6 +6,7 @@
   const SEEN_KEY = 'top10quiz:builtin-seen:v1';
   const LEGACY_SEED_KEY = 'top10quiz:seeded:v1'; // set by older versions that only seeded the demo quiz
   const ROSTER_KEY = 'top10quiz:roster:v1';
+  const TEAMS_KEY = 'top10quiz:teams:v1';
   const ITEM_COUNT = 10;
   const MAX_PHOTO_CHARS = 600000; // ~450 KB data URL guard per avatar
 
@@ -280,6 +281,7 @@
       id: typeof raw.id === 'string' && raw.id ? raw.id : newId('p'),
       name: name,
       photo: photo,
+      teamId: typeof raw.teamId === 'string' && raw.teamId.indexOf('t_') === 0 ? raw.teamId.slice(0, 40) : '',
     };
   }
 
@@ -292,11 +294,41 @@
     }
   }
 
-  /** Persists the roster (names + avatar photos). Returns false when storage is full/unavailable. */
+  /** Persists the roster (names + avatar photos + team membership). Returns false when storage is full/unavailable. */
   function savePlayers(list) {
     const clean = (Array.isArray(list) ? list : []).map(normalizePlayer).filter(Boolean);
     try {
       localStorage.setItem(ROSTER_KEY, JSON.stringify(clean));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ---------- teams (players with a teamId play together as one contestant) ----------
+  function normalizeTeam(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g, ' ').slice(0, 30) : '';
+    if (!name) return null;
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : newId('t'),
+      name: name,
+    };
+  }
+
+  function listTeams() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(TEAMS_KEY) || '[]');
+      return Array.isArray(raw) ? raw.map(normalizeTeam).filter(Boolean) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTeams(list) {
+    const clean = (Array.isArray(list) ? list : []).map(normalizeTeam).filter(Boolean);
+    try {
+      localStorage.setItem(TEAMS_KEY, JSON.stringify(clean));
       return true;
     } catch (e) {
       return false;
@@ -365,6 +397,8 @@
     duplicateQuiz: duplicateQuiz,
     listPlayers: listPlayers,
     savePlayers: savePlayers,
+    listTeams: listTeams,
+    saveTeams: saveTeams,
     parseImport: parseImport,
     importQuizzes: importQuizzes,
     exportQuizFile: exportQuizFile,
