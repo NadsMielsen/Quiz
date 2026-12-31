@@ -4,7 +4,9 @@
 
   const LIB_KEY = 'top10quiz:library:v1';
   const SEED_KEY = 'top10quiz:seeded:v1';
+  const ROSTER_KEY = 'top10quiz:roster:v1';
   const ITEM_COUNT = 10;
+  const MAX_PHOTO_CHARS = 600000; // ~450 KB data URL guard per avatar
 
   // ---------- ids ----------
   function newId(prefix) {
@@ -265,6 +267,41 @@
     return url.href;
   }
 
+  // ---------- players (roster with avatars, kept across quiz nights) ----------
+  function normalizePlayer(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g, ' ').slice(0, 24) : '';
+    if (!name) return null;
+    const photo = typeof raw.photo === 'string' && raw.photo.indexOf('data:image/') === 0 && raw.photo.length <= MAX_PHOTO_CHARS
+      ? raw.photo
+      : '';
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : newId('p'),
+      name: name,
+      photo: photo,
+    };
+  }
+
+  function listPlayers() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ROSTER_KEY) || '[]');
+      return Array.isArray(raw) ? raw.map(normalizePlayer).filter(Boolean) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Persists the roster (names + avatar photos). Returns false when storage is full/unavailable. */
+  function savePlayers(list) {
+    const clean = (Array.isArray(list) ? list : []).map(normalizePlayer).filter(Boolean);
+    try {
+      localStorage.setItem(ROSTER_KEY, JSON.stringify(clean));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // ---------- demo ----------
   const DEMO = {
     title: 'Demo quiz',
@@ -330,6 +367,8 @@
     saveQuiz: saveQuiz,
     deleteQuiz: deleteQuiz,
     duplicateQuiz: duplicateQuiz,
+    listPlayers: listPlayers,
+    savePlayers: savePlayers,
     parseImport: parseImport,
     importQuizzes: importQuizzes,
     exportQuizFile: exportQuizFile,

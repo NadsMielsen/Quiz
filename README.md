@@ -30,19 +30,26 @@ Keyboard shortcuts:
 | `Space` | Start quiz / reveal next answer |
 | `A` | Reveal all remaining answers |
 | `←` / `→` | Previous / next question |
-| `S` | Toggle scoreboard |
 | `F` | Toggle fullscreen |
-| `Esc` | Close the scoreboard (or leave fullscreen) |
+| `Esc` | Cancel a picked-up player / a drag (or leave fullscreen) |
 
-### Scoreboard (optional)
+### Players, avatars and points
 
-Open **Scores** in the top bar, add the players in the room, then tap the players who guessed an answer under that revealed row. Each tap awards that row's points (tap again to undo, tap another player to share the points). Totals and the final podium are automatic. Scores live in the browser tab's `sessionStorage`, so a refresh doesn't lose them but a new tab starts fresh.
+The right-hand side is the **player rail** — it stays visible for the whole quiz.
+
+- **Add players** with the field at the top of the rail. Each player gets a coloured initials avatar, or upload a photo with the camera button on their card (the photo is centre-cropped to a square and stored as a small thumbnail). Click the camera button again to replace it.
+- **Award points by dragging:** drag a player card from the rail onto a revealed answer in the Top 10 list. The row lights up with the points it is worth (e.g. `#7 · +7 pts`); drop it and the player is attached to that answer with an avatar pill and the rank's points. Each player can hold one answer per question — dragging them to a different answer moves their points. Drag works with mouse, touch and pen.
+- **Tap alternative:** tap a player card (it highlights), then tap the revealed answer they guessed. `Esc` cancels.
+- **Undo:** click a player's pill on an answer to remove them from it. **Remove** (`×` on the card) deletes a player and their points; **Reset scores** zeroes everyone but keeps names and photos.
+- Totals update in the rail as you go (leader in gold) and the final screen shows a podium with avatars. **Play again** resets reveals and points but keeps the players.
+
+Players and their photos live in `localStorage` (`top10quiz:roster:v1`) so the same group is ready for the next quiz night. Scores are per quiz session in `sessionStorage`, so a refresh keeps them but a new tab starts with a clean score.
 
 ## Sharing and moving quizzes
 
 - **Share link** — the whole quiz is packed into the URL (`present.html#q=…`). Whoever opens it goes straight to Present mode and can choose *Save to my quizzes*.
 - **Export / Import** — a quiz downloads as a `.json` file and can be imported again from the home page.
-- Quizzes are stored in this browser's `localStorage`. Nothing is uploaded anywhere.
+- Quizzes and the player roster (names + avatar photos) are stored in this browser's `localStorage`. Nothing is uploaded anywhere.
 - The answers are in the page source, so this is not cheat-proof against someone who goes looking — fine for a living-room quiz.
 
 ## Run locally
@@ -69,11 +76,11 @@ index.html      home / quiz library
 builder.html    quiz editor
 present.html    presentation mode
 css/style.css   all styling (dark theme, responsive, presentation-first)
-js/store.js     data model, localStorage library, import/export, share links, demo seed
-js/ui.js        DOM helper, inline SVG icons, toast, confirm dialog, clipboard
+js/store.js     data model, localStorage library + player roster, import/export, share links, demo seed
+js/ui.js        DOM helper, inline SVG icons, toast, confirm dialog, clipboard, avatar image resizing
 js/home.js      home page logic
 js/builder.js   builder logic
-js/present.js   present mode logic (reveal, navigation, scoreboard, fullscreen)
+js/present.js   present mode logic (reveal, navigation, player rail, drag & drop scoring, avatars, fullscreen)
 ```
 
 ### Quiz JSON format

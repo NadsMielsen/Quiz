@@ -1,16 +1,23 @@
-/* Top 10 Quiz — present mode: the big-screen display with reveal + optional scoreboard. */
+/* Top 10 Quiz — present mode: big-screen display, reveal, persistent player rail
+   and drag-and-drop scoring (drag a player onto the answer they guessed). */
 (function () {
   'use strict';
   const { h, icon, toast, confirmDialog } = UI;
   const Store = QuizStore;
 
   const app = document.getElementById('app');
+  const avatarInput = document.getElementById('avatar-file');
   const SKELETON_WIDTHS = ['46%', '38%', '52%', '34%', '44%', '40%', '50%', '36%', '42%', '48%'];
+  const HINT_DEFAULT = 'Drag a player onto the answer they guessed — or tap a player, then tap the answer.';
 
   let quiz = null;
   let shared = false;
   let state = null;
+  let roster = [];            // players + avatar photos (persisted in localStorage)
   let sessionKey = null;
+  let armedPlayerId = null;   // player picked with a click, waiting for an answer tap
+  let drag = null;            // pointer drag in progress
+  let photoTargetId = null;   // player whose photo is being chosen
 
   // =====================================================================
   // Boot: resolve the quiz (from a share link or from the local library)
@@ -40,10 +47,14 @@
     }
 
     sessionKey = 'top10quiz:session:v1:' + (shared ? 'shared:' : '') + quiz.id;
+    roster = Store.listPlayers();
     state = loadSession();
 
     app.addEventListener('click', onClick);
     app.addEventListener('submit', onSubmit);
+    app.addEventListener('pointerdown', onPointerDown);
+    app.addEventListener('dragstart', e => e.preventDefault()); // no native image/link drags
+    avatarInput.addEventListener('change', onAvatarFileChosen);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('fullscreenchange', onFsChange);
 
@@ -54,7 +65,7 @@
   // Session state (kept in sessionStorage so a refresh doesn't lose the game)
   // =====================================================================
   function defaultSession() {
-    return { view: 'start', qIndex: 0, revealed: {}, players: [], assignments: {}, scoresOpen: false };
+    return { view: 'start', qIndex: 0, revealed: {}, assignments: {} };
   }
 
   function loadSession() {
@@ -64,10 +75,6 @@
       if (!raw || typeof raw !== 'object') return d;
       if (raw.view === 'start' || raw.view === 'quiz' || raw.view === 'end') d.view = raw.view;
       d.qIndex = Math.min(Math.max(parseInt(raw.qIndex, 10) || 0, 0), quiz.questions.length - 1);
-      d.players = Array.isArray(raw.players)
-        ? raw.players.filter(p => p && typeof p.id === 'string' && typeof p.name === 'string')
-        : [];
-      d.scoresOpen = !!raw.scoresOpen;
 
       d.revealed = {};
       for (let qi = 0; qi < quiz.questions.length; qi++) {
@@ -75,7 +82,7 @@
         d.revealed[qi] = Array.from({ length: 10 }, (_, i) => arr[i] === true);
       }
 
-      const ids = new Set(d.players.map(p => p.id));
+      const ids = new Set(roster.map(p => p.id));
       const clean = {};
       if (raw.assignments && typeof raw.assignments === 'object') {
         for (const key of Object.keys(raw.assignments)) {
@@ -112,6 +119,13 @@
 
   function nextHidden(qi) { return revealedOf(qi).indexOf(false); }
 
+  function isTyping(t) {
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  }
+
+  // ---------- roster + scoring ----------
+  function playerById(id) { return roster.find(p => p.id === id) || null; }
+
   function totalFor(playerId) {
     let total = 0;
     for (const key of Object.keys(state.assignments)) {
@@ -121,13 +135,76 @@
   }
 
   function sortedPlayers() {
-    return state.players
-      .map((p, i) => ({ id: p.id, name: p.name, total: totalFor(p.id), order: i }))
+    return roster
+      .map((p, i) => ({ id: p.id, name: p.name, photo: p.photo, total: totalFor(p.id), order: i }))
       .sort((a, b) => b.total - a.total || a.order - b.order);
   }
 
-  function isTyping(t) {
-    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  /** Rank index (0-based) this player is assigned to in question qi, or -1. */
+  function assignedIndexFor(qi, playerId) {
+    for (let i = 0; i < 10; i++) {
+      const ids = state.assignments[qi + ':' + i];
+      if (ids && ids.includes(playerId)) return i;
+    }
+    return -1;
+  }
+
+  /** Awards answer ii (0-based) of question qi to a player. Each player can hold one answer per question. */
+  function assignPlayer(qi, ii, playerId) {
+    if (!playerById(playerId)) return;
+    if (qi !== state.qIndex || ii < 0 || ii > 9) return;
+    if (!revealedOf(qi)[ii]) return; // only revealed answers can be awarded
+    for (let i = 0; i < 10; i++) {
+      if (i === ii) continue;
+      const k = qi + ':' + i;
+      if (state.assignments[k]) {
+        const left = state.assignments[k].filter(x => x !== playerId);
+        if (left.length) state.assignments[k] = left; else delete state.assignments[k];
+      }
+    }
+    const key = qi + ':' + ii;
+    const cur = state.assignments[key] || [];
+    if (!cur.includes(playerId)) cur.push(playerId);
+    state.assignments[key] = cur;
+    saveSession();
+    refreshList(-1);
+    refreshRoster();
+  }
+
+  function unassignPlayer(key, playerId) {
+    if (!state.assignments[key]) return;
+    const left = state.assignments[key].filter(x => x !== playerId);
+    if (left.length) state.assignments[key] = left; else delete state.assignments[key];
+    saveSession();
+    refreshList(-1);
+    refreshRoster();
+  }
+
+  // ---------- avatars ----------
+  function initialsOf(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  }
+
+  function hueFor(text) {
+    let hsh = 0;
+    const s = String(text || '?');
+    for (let i = 0; i < s.length; i++) hsh = (hsh * 31 + s.charCodeAt(i)) % 360;
+    return hsh;
+  }
+
+  /** Avatar element: photo when the player has one, otherwise coloured initials. */
+  function avatarEl(player, cls) {
+    const el = h('span', { class: 'avatar' + (cls ? ' ' + cls : '') + (player.photo ? ' has-photo' : '') });
+    el.style.setProperty('--av-hue', String(hueFor(player.name)));
+    if (player.photo) {
+      el.appendChild(h('img', { src: player.photo, alt: '', draggable: false }));
+    } else {
+      el.appendChild(h('span', { class: 'avatar-initials' }, initialsOf(player.name)));
+    }
+    return el;
   }
 
   // =====================================================================
@@ -138,7 +215,10 @@
     app.innerHTML = '';
     if (state.view === 'start') app.appendChild(viewStart());
     else if (state.view === 'end') app.appendChild(viewEnd());
-    else app.appendChild(viewQuiz());
+    else {
+      app.appendChild(viewQuiz());
+      updateArmedUi();
+    }
   }
 
   function scorePill(rankLabel, ptsLabel, cls) {
@@ -158,9 +238,6 @@
       scorePill('#1', '1 pt'),
       scorePill('#11+', '0 pts', 'over')
     );
-    const startBtn = h('button', { class: 'btn btn-primary start-btn', type: 'button', 'data-action': 'start' },
-      'Start quiz', icon('play', 22), h('kbd', null, 'Space')
-    );
     return h('div', { class: 'start-screen' },
       h('p', { class: 'eyebrow' }, 'Top 10 Quiz'),
       h('h1', { class: 'start-title' }, quiz.title || 'Untitled quiz'),
@@ -171,8 +248,12 @@
         ', #9 scores 9, and so on — while anything ', h('strong', null, 'outside the top 10 scores nothing'),
         '. Get as close to 10th place as you can without going over.'
       ),
-      startBtn,
-      h('p', { class: 'start-foot' }, 'Tip: press ', h('kbd', null, 'F'), ' for fullscreen while presenting'),
+      h('button', { class: 'btn btn-primary start-btn', type: 'button', 'data-action': 'start' },
+        'Start quiz', icon('play', 22), h('kbd', null, 'Space')
+      ),
+      h('p', { class: 'start-foot' },
+        'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, drag players onto the answers they guessed.'
+      ),
       shared
         ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
         : null
@@ -188,6 +269,7 @@
       body.push(h('div', { class: 'podium' },
         players.map((p, i) => h('div', { class: 'podium-row' + (i === 0 && top > 0 ? ' winner' : '') },
           h('span', { class: 'podium-rank' }, String(i + 1)),
+          avatarEl(p, 'avatar-sm'),
           h('span', { class: 'podium-name' }, p.name),
           h('span', { class: 'podium-pts' }, p.total + ' pts')
         ))
@@ -215,11 +297,11 @@
   }
 
   function viewQuiz() {
-    return h('div', { class: 'present-shell', 'data-scores': state.scoresOpen ? 'open' : 'closed' },
+    return h('div', { class: 'present-shell' },
       topBar(),
       mainArea(),
       controlsArea(),
-      scorePanel()
+      playerRail()
     );
   }
 
@@ -233,10 +315,6 @@
       ),
       progressEl(),
       h('div', { class: 'present-top-right' },
-        h('button', {
-          class: 'btn btn-soft btn-scores', type: 'button', 'data-action': 'toggle-scores',
-          'aria-pressed': state.scoresOpen ? 'true' : 'false', title: 'Toggle scoreboard (S)',
-        }, icon('trophy', 16), h('span', { class: 'scores-label' }, 'Scores'), h('span', { class: 'count', id: 'score-count' }, String(state.players.length))),
         h('button', {
           class: 'icon-btn', id: 'fs-btn', type: 'button', 'data-action': 'fullscreen',
           title: 'Fullscreen (F)', 'aria-label': 'Toggle fullscreen',
@@ -266,6 +344,24 @@
     );
   }
 
+  /** Player pills shown on a revealed row for everyone assigned to that answer. */
+  function rowPlayersEl(qi, ii) {
+    const ids = state.assignments[qi + ':' + ii];
+    if (!ids || !ids.length) return null;
+    const wrap = h('span', { class: 'row-players' });
+    for (const id of ids) {
+      const p = playerById(id);
+      if (!p) continue;
+      wrap.appendChild(h('button', {
+        class: 'row-player', type: 'button',
+        'data-action': 'unassign', 'data-key': qi + ':' + ii, 'data-player': id,
+        title: 'Remove ' + p.name + ' from #' + (ii + 1) + ' (−' + (ii + 1) + (ii === 0 ? ' pt' : ' pts') + ')',
+        'aria-label': 'Remove ' + p.name + ' from number ' + (ii + 1),
+      }, avatarEl(p, 'avatar-sm'), h('span', { class: 'row-player-name' }, p.name)));
+    }
+    return wrap;
+  }
+
   function listEl(justIndex) {
     const qi = state.qIndex;
     const q = currentQuestion();
@@ -282,53 +378,10 @@
         revealed
           ? h('span', { class: 'item-text' }, q.items[i] || '—')
           : h('span', { class: 'item-text' }, h('span', { class: 'skeleton', style: { '--w': SKELETON_WIDTHS[i] } })),
+        revealed ? rowPlayersEl(qi, i) : null,
         h('span', { class: 'pts' }, rank + (rank === 1 ? ' pt' : ' pts'))
       ));
     }
-    return list;
-  }
-
-  // Scoreboard panel: one row per revealed answer of the current question,
-  // newest (highest rank) first, with a chip per player for awarding its points.
-  function awardRowEl(qi, ii) {
-    const q = quiz.questions[qi];
-    const key = qi + ':' + ii;
-    const assigned = state.assignments[key] || [];
-    const rank = ii + 1;
-    const chips = h('div', { class: 'award-chips' });
-    for (const p of state.players) {
-      chips.appendChild(h('button', {
-        class: 'chip-btn' + (assigned.includes(p.id) ? ' assigned' : ''),
-        type: 'button',
-        'data-action': 'assign', 'data-key': key, 'data-player': p.id,
-        'aria-pressed': assigned.includes(p.id) ? 'true' : 'false',
-        title: 'Give ' + rank + ' pts to ' + p.name,
-      }, p.name));
-    }
-    return h('li', { class: 'award-row' + (rank === 10 ? ' gold' : ''), 'data-key': key },
-      h('span', { class: 'award-rank', title: '#' + rank + ' · ' + rank + (rank === 1 ? ' pt' : ' pts') }, String(rank)),
-      h('div', { class: 'award-body' },
-        h('div', { class: 'award-text', title: q.items[ii] || '' }, q.items[ii] || '—'),
-        chips
-      )
-    );
-  }
-
-  function awardListEl() {
-    const qi = state.qIndex;
-    const rev = revealedOf(qi);
-    const list = h('ol', { class: 'award-list', id: 'award-list' });
-    const revealedIdx = [];
-    for (let i = 0; i < 10; i++) if (rev[i]) revealedIdx.push(i);
-    if (!revealedIdx.length) {
-      list.appendChild(h('li', { class: 'award-empty' }, 'Reveal an answer on the display, then award its points here.'));
-      return list;
-    }
-    if (!state.players.length) {
-      list.appendChild(h('li', { class: 'award-empty' }, 'Add players above to start awarding points.'));
-      return list;
-    }
-    revealedIdx.reverse().forEach(ii => list.appendChild(awardRowEl(qi, ii)));
     return list;
   }
 
@@ -366,61 +419,65 @@
     );
   }
 
-  function scorePanel() {
-    return h('aside', { class: 'score-panel', 'aria-label': 'Scoreboard' },
-      h('div', { class: 'score-panel-inner' },
-        h('div', { class: 'score-head' },
-          h('h2', null, icon('trophy', 19), 'Scoreboard'),
-          h('button', { class: 'icon-btn', type: 'button', 'data-action': 'toggle-scores', title: 'Close scoreboard', 'aria-label': 'Close scoreboard' }, icon('x', 17))
+  // ---------- the always-visible player rail ----------
+  function playerRail() {
+    return h('aside', { class: 'player-rail', 'aria-label': 'Players and scoreboard' },
+      h('div', { class: 'rail-inner' },
+        h('div', { class: 'rail-head' },
+          h('h2', null, icon('trophy', 17), 'Players'),
+          h('span', { class: 'rail-count', id: 'rail-count' }, String(roster.length))
         ),
         h('form', { class: 'add-player', id: 'add-player-form', autocomplete: 'off' },
           h('input', { class: 'input', id: 'add-player-input', type: 'text', placeholder: 'Add a player…', maxlength: 24, 'aria-label': 'Player name' }),
           h('button', { class: 'btn btn-primary', type: 'submit' }, 'Add')
         ),
-        h('div', { class: 'score-scroll' },
-          h('section', { class: 'score-section' },
-            h('h3', null, 'Players'),
-            scoreListEl()
-          ),
-          h('section', { class: 'score-section' },
-            h('h3', null, 'Award points'),
-            h('p', { class: 'score-hint' }, 'Tap the players who guessed each revealed answer. Tap again to undo.'),
-            awardListEl()
-          )
-        ),
-        h('div', { class: 'score-foot' },
+        h('p', { class: 'rail-hint', id: 'rail-hint' }, HINT_DEFAULT),
+        rosterListEl(),
+        h('div', { class: 'rail-foot' },
           h('button', { class: 'link-btn', type: 'button', 'data-action': 'reset-scores' }, 'Reset scores')
         )
       )
     );
   }
 
-  function scoreListEl() {
+  function rosterListEl() {
+    const list = h('ol', { class: 'roster', id: 'roster' });
     const players = sortedPlayers();
-    const list = h('ol', { class: 'score-list', id: 'score-list' });
     if (!players.length) {
-      list.appendChild(h('li', { class: 'score-empty' },
-        'No players yet. Add the people in the room above, then tap them under the answers they guessed.'
-      ));
+      list.appendChild(h('li', { class: 'roster-empty' }, 'No players yet. Add the people in the room — then drag them onto the answer they guessed.'));
       return list;
     }
     players.forEach((p, i) => {
-      const medal = p.total > 0 && i < 3 ? ' top' + (i + 1) : '';
-      list.appendChild(h('li', { class: 'score-row' + medal, 'data-player': p.id },
-        h('span', { class: 'score-pos' }, String(i + 1)),
-        h('span', { class: 'score-name' }, p.name),
-        h('span', { class: 'score-pts' }, String(p.total), ' ', h('small', null, 'pts')),
-        h('button', {
-          class: 'score-remove', type: 'button', 'data-action': 'remove-player', 'data-player': p.id,
-          title: 'Remove ' + p.name, 'aria-label': 'Remove ' + p.name,
-        }, icon('x', 14))
+      const leader = i === 0 && p.total > 0;
+      const selected = armedPlayerId === p.id;
+      list.appendChild(h('li', {
+        class: 'player-card' + (selected ? ' selected' : '') + (leader ? ' leader' : ''),
+        'data-player': p.id,
+        title: 'Drag onto a revealed answer — or tap, then tap the answer',
+      },
+        avatarEl(p, 'avatar-md'),
+        h('span', { class: 'player-meta' },
+          h('span', { class: 'player-name' }, p.name),
+          h('span', { class: 'player-pts' }, String(p.total), ' ', h('small', null, 'pts'))
+        ),
+        h('span', { class: 'player-tools' },
+          h('button', {
+            class: 'tool-btn', type: 'button', 'data-action': 'player-photo', 'data-player': p.id,
+            title: p.photo ? 'Change photo' : 'Add photo',
+            'aria-label': (p.photo ? 'Change photo for ' : 'Add photo for ') + p.name,
+          }, icon('camera', 15)),
+          h('button', {
+            class: 'tool-btn danger', type: 'button', 'data-action': 'player-remove', 'data-player': p.id,
+            title: 'Remove ' + p.name, 'aria-label': 'Remove ' + p.name,
+          }, icon('x', 15))
+        )
       ));
     });
     return list;
   }
 
   // =====================================================================
-  // Targeted refreshes (avoid rebuilding the whole screen on every tap)
+  // Targeted refreshes (avoid rebuilding the whole screen on every change)
   // =====================================================================
   function refreshList(justIndex) {
     const old = document.getElementById('top-list');
@@ -437,23 +494,174 @@
     if (old) old.replaceWith(progressEl());
   }
 
-  function refreshAwardList() {
-    const old = document.getElementById('award-list');
-    if (old) old.replaceWith(awardListEl());
+  function refreshRoster() {
+    const old = document.getElementById('roster');
+    if (old) old.replaceWith(rosterListEl());
+    const c = document.getElementById('rail-count');
+    if (c) c.textContent = String(roster.length);
+    updateArmedUi();
   }
 
-  function refreshScores() {
-    const old = document.getElementById('score-list');
-    if (old) old.replaceWith(scoreListEl());
-    refreshAwardList();
-    const c = document.getElementById('score-count');
-    if (c) c.textContent = String(state.players.length);
+  /** Reflects the "player picked, now tap an answer" state in the UI. */
+  function updateArmedUi() {
+    const shell = app.querySelector('.present-shell');
+    if (shell) shell.classList.toggle('armed', !!armedPlayerId);
+    const hint = document.getElementById('rail-hint');
+    if (hint) {
+      const p = armedPlayerId ? playerById(armedPlayerId) : null;
+      hint.textContent = p ? 'Now tap the answer ' + p.name + ' guessed. (Esc to cancel)' : HINT_DEFAULT;
+      hint.classList.toggle('armed', !!p);
+    }
+    for (const card of app.querySelectorAll('.player-card')) {
+      card.classList.toggle('selected', card.dataset.player === armedPlayerId);
+    }
+  }
+
+  function toggleArmed(playerId) {
+    if (!playerById(playerId)) return;
+    armedPlayerId = armedPlayerId === playerId ? null : playerId;
+    updateArmedUi();
+  }
+
+  // =====================================================================
+  // Drag & drop: drag a player card from the rail onto a revealed answer
+  // (pointer events, so it works with mouse, touch and pen alike)
+  // =====================================================================
+  function onPointerDown(e) {
+    if (!state || state.view !== 'quiz' || drag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    const target = e.target instanceof Element ? e.target : e.target.parentElement;
+    if (!target) return;
+    if (target.closest('button, input, a, form')) return;
+    const card = target.closest('.player-card');
+    if (!card || !app.contains(card)) return;
+    drag = {
+      playerId: card.dataset.player,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      ghost: null,
+      badge: null,
+      overRow: null,
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  }
+
+  function onPointerMove(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (dx * dx + dy * dy < 36) return; // 6px threshold: below this it is a click
+      startDragVisual();
+    }
+    e.preventDefault();
+    moveGhost(e.clientX, e.clientY);
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const row = under && under.closest ? under.closest('.top-item.revealed') : null;
+    setDropRow(row && app.contains(row) ? row : null);
+  }
+
+  function startDragVisual() {
+    drag.active = true;
+    if (armedPlayerId) { armedPlayerId = null; updateArmedUi(); }
+    const player = playerById(drag.playerId);
+    drag.badge = h('span', { class: 'drag-ghost-badge' }, player ? player.name : '');
+    drag.ghost = h('div', { class: 'drag-ghost', 'aria-hidden': 'true' },
+      player ? avatarEl(player, 'avatar-xl') : null,
+      drag.badge
+    );
+    document.body.appendChild(drag.ghost);
+    document.body.classList.add('is-dragging-player');
+    const shell = app.querySelector('.present-shell');
+    if (shell) shell.classList.add('is-dragging');
+    for (const row of app.querySelectorAll('.top-item.revealed')) row.classList.add('drop-ready');
+    const current = assignedIndexFor(state.qIndex, drag.playerId);
+    if (current >= 0) {
+      const row = app.querySelector('.top-item[data-rank="' + (current + 1) + '"]');
+      if (row) row.classList.add('drop-origin');
+    }
+  }
+
+  function moveGhost(x, y) {
+    if (!drag || !drag.ghost) return;
+    drag.ghost.style.left = x + 'px';
+    drag.ghost.style.top = y + 'px';
+  }
+
+  function setDropRow(row) {
+    if (!drag || drag.overRow === row) return;
+    if (drag.overRow) drag.overRow.classList.remove('drop-hover');
+    drag.overRow = row;
+    const player = playerById(drag.playerId);
+    if (row) {
+      row.classList.add('drop-hover');
+      const rank = parseInt(row.dataset.rank, 10);
+      const origin = row.classList.contains('drop-origin');
+      drag.badge.textContent = origin
+        ? 'Already on #' + rank
+        : '#' + rank + ' · +' + rank + (rank === 1 ? ' pt' : ' pts');
+      drag.ghost.classList.add('over');
+    } else {
+      drag.ghost.classList.remove('over');
+      drag.badge.textContent = player ? player.name : '';
+    }
+  }
+
+  /** Tears the drag down and returns its data (or null if there was none). */
+  function endDrag() {
+    if (!drag) return null;
+    const d = drag;
+    drag = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+    if (d.ghost) d.ghost.remove();
+    document.body.classList.remove('is-dragging-player');
+    const shell = app.querySelector('.present-shell');
+    if (shell) shell.classList.remove('is-dragging');
+    for (const el of app.querySelectorAll('.drop-ready, .drop-hover, .drop-origin')) {
+      el.classList.remove('drop-ready', 'drop-hover', 'drop-origin');
+    }
+    return d;
+  }
+
+  function swallowNextClick() {
+    const swallow = ev => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      window.removeEventListener('click', swallow, true);
+    };
+    window.addEventListener('click', swallow, true);
+    setTimeout(() => window.removeEventListener('click', swallow, true), 80);
+  }
+
+  function onPointerUp(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = endDrag();
+    if (!d.active) return; // plain click → handled by the click listener
+    swallowNextClick();
+    if (d.overRow) {
+      const rank = parseInt(d.overRow.dataset.rank, 10);
+      assignPlayer(state.qIndex, rank - 1, d.playerId);
+    }
+  }
+
+  function onPointerCancel(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = endDrag();
+    if (d.active) swallowNextClick();
   }
 
   // =====================================================================
   // Actions
   // =====================================================================
   function startQuiz() {
+    armedPlayerId = null;
     state.view = 'quiz';
     state.qIndex = 0;
     saveSession();
@@ -469,11 +677,6 @@
     refreshList(idx);
     refreshControls();
     refreshProgress();
-    refreshAwardList();
-    if (state.scoresOpen) {
-      const row = app.querySelector('.award-row[data-key="' + qi + ':' + idx + '"]');
-      if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-    }
   }
 
   function revealAll() {
@@ -485,11 +688,12 @@
     refreshList(-1);
     refreshControls();
     refreshProgress();
-    refreshAwardList();
   }
 
   function goToQuestion(i) {
     if (i < 0) return;
+    if (drag) endDrag();
+    armedPlayerId = null;
     if (i >= quiz.questions.length) {
       state.view = 'end';
       saveSession();
@@ -502,70 +706,50 @@
     render();
   }
 
-  function toggleScores(force) {
-    state.scoresOpen = typeof force === 'boolean' ? force : !state.scoresOpen;
-    saveSession();
-    const shell = app.querySelector('.present-shell');
-    if (shell) shell.dataset.scores = state.scoresOpen ? 'open' : 'closed';
-    const btn = app.querySelector('.btn-scores');
-    if (btn) btn.setAttribute('aria-pressed', state.scoresOpen ? 'true' : 'false');
-    if (state.scoresOpen) refreshScores();
-    // Deliberately no autofocus on the player input: opening the panel must not
-    // steal Space from "reveal next".
-  }
-
-  function toggleAssign(key, playerId) {
-    const cur = state.assignments[key] ? state.assignments[key].slice() : [];
-    const i = cur.indexOf(playerId);
-    if (i >= 0) cur.splice(i, 1); else cur.push(playerId);
-    if (cur.length) state.assignments[key] = cur; else delete state.assignments[key];
-    saveSession();
-
-    const hadFocus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.action === 'assign';
-    refreshScores();
-    if (hadFocus) {
-      const el = app.querySelector('.chip-btn[data-key="' + key + '"][data-player="' + playerId + '"]');
-      if (el) el.focus();
-    }
-  }
-
   function addPlayer(name) {
     name = String(name || '').trim().replace(/\s+/g, ' ');
     if (!name) return false;
-    if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-      toast('That name is already on the scoreboard', 'error');
+    if (roster.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+      toast('That name is already in the player list', 'error');
       return false;
     }
-    state.players.push({ id: Store.newId('p'), name: name.slice(0, 24) });
-    saveSession();
-    refreshScores();
+    roster.push({ id: Store.newId('p'), name: name.slice(0, 24), photo: '' });
+    if (!Store.savePlayers(roster)) toast('Could not save the player list in this browser', 'error');
+    refreshRoster();
     return true;
   }
 
   function removePlayer(id) {
-    state.players = state.players.filter(p => p.id !== id);
+    const player = playerById(id);
+    if (!player) return;
+    roster = roster.filter(p => p.id !== id);
+    if (!Store.savePlayers(roster)) toast('Could not save the player list in this browser', 'error');
+    if (armedPlayerId === id) armedPlayerId = null;
     for (const key of Object.keys(state.assignments)) {
-      state.assignments[key] = state.assignments[key].filter(pid => pid !== id);
-      if (!state.assignments[key].length) delete state.assignments[key];
+      const left = state.assignments[key].filter(pid => pid !== id);
+      if (left.length) state.assignments[key] = left; else delete state.assignments[key];
     }
     saveSession();
-    refreshScores();
+    refreshRoster();
+    refreshList(-1);
   }
 
   async function resetScores() {
     const yes = await confirmDialog({
       title: 'Reset scores?',
-      message: 'Every player goes back to 0 points. Player names stay on the scoreboard.',
+      message: 'Every player goes back to 0 points. Players and photos stay in the list.',
       confirmLabel: 'Reset scores',
       danger: true,
     });
     if (!yes) return;
     state.assignments = {};
     saveSession();
-    refreshScores();
+    refreshRoster();
+    refreshList(-1);
   }
 
   function playAgain() {
+    armedPlayerId = null;
     state.revealed = {};
     state.assignments = {};
     state.qIndex = 0;
@@ -606,28 +790,76 @@
     btn.title = isFullscreen() ? 'Exit fullscreen (F)' : 'Fullscreen (F)';
   }
 
+  // ---------- avatar uploads ----------
+  function requestPhoto(playerId) {
+    if (!playerById(playerId)) return;
+    photoTargetId = playerId;
+    avatarInput.value = '';
+    avatarInput.click();
+  }
+
+  async function onAvatarFileChosen() {
+    const file = avatarInput.files && avatarInput.files[0];
+    const pid = photoTargetId;
+    photoTargetId = null;
+    avatarInput.value = '';
+    if (!file || !pid) return;
+    const player = playerById(pid);
+    if (!player) return;
+    try {
+      const dataUrl = await UI.imageToSquare(file, 256);
+      player.photo = dataUrl;
+      if (!Store.savePlayers(roster)) toast('The photo could not be saved (browser storage is full)', 'error');
+      refreshRoster();
+      refreshList(-1);
+      toast('Photo saved for ' + player.name, 'success');
+    } catch (err) {
+      toast(err && err.message ? err.message : 'Could not read that image', 'error');
+    }
+  }
+
   // =====================================================================
   // Events
   // =====================================================================
   function onClick(e) {
     const target = e.target instanceof Element ? e.target : e.target.parentElement;
-    const btn = target && target.closest('[data-action]');
-    if (!btn || !app.contains(btn)) return;
-    const action = btn.dataset.action;
-    switch (action) {
-      case 'start': startQuiz(); break;
-      case 'reveal': revealNext(); break;
-      case 'reveal-all': revealAll(); break;
-      case 'prev': goToQuestion(state.qIndex - 1); break;
-      case 'next': goToQuestion(state.qIndex + 1); break;
-      case 'toggle-scores': toggleScores(); break;
-      case 'assign': toggleAssign(btn.dataset.key, btn.dataset.player); break;
-      case 'remove-player': removePlayer(btn.dataset.player); break;
-      case 'reset-scores': resetScores(); break;
-      case 'play-again': playAgain(); break;
-      case 'save-shared': saveShared(); break;
-      case 'fullscreen': toggleFullscreen(); break;
-      case 'exit': location.href = 'index.html'; break;
+    if (!target) return;
+
+    const actionEl = target.closest('[data-action]');
+    if (actionEl && app.contains(actionEl)) {
+      switch (actionEl.dataset.action) {
+        case 'start': startQuiz(); break;
+        case 'reveal': revealNext(); break;
+        case 'reveal-all': revealAll(); break;
+        case 'prev': goToQuestion(state.qIndex - 1); break;
+        case 'next': goToQuestion(state.qIndex + 1); break;
+        case 'unassign': unassignPlayer(actionEl.dataset.key, actionEl.dataset.player); break;
+        case 'player-remove': removePlayer(actionEl.dataset.player); break;
+        case 'player-photo': requestPhoto(actionEl.dataset.player); break;
+        case 'reset-scores': resetScores(); break;
+        case 'play-again': playAgain(); break;
+        case 'save-shared': saveShared(); break;
+        case 'fullscreen': toggleFullscreen(); break;
+        case 'exit': location.href = 'index.html'; break;
+      }
+      return;
+    }
+
+    // Tap a player card to pick them up, then tap the answer they guessed
+    const card = target.closest('.player-card');
+    if (card && app.contains(card)) {
+      toggleArmed(card.dataset.player);
+      return;
+    }
+    if (armedPlayerId) {
+      const row = target.closest('.top-item.revealed');
+      if (row && app.contains(row)) {
+        const rank = parseInt(row.dataset.rank, 10);
+        const pid = armedPlayerId;
+        armedPlayerId = null;
+        assignPlayer(state.qIndex, rank - 1, pid);
+        updateArmedUi();
+      }
     }
   }
 
@@ -653,15 +885,19 @@
       if (key === 'Escape' && e.target.id === 'add-player-input') e.target.blur();
       return;
     }
-    const onControl = e.target && e.target.closest && e.target.closest('button, a');
-
+    if (key === 'Escape' && (drag || armedPlayerId)) {
+      endDrag();
+      armedPlayerId = null;
+      updateArmedUi();
+      return;
+    }
     if (key === ' ' || key === 'Spacebar') {
       e.preventDefault(); // Space is always "reveal next" (or "start"), never re-clicks a focused button
       if (state.view === 'start') startQuiz();
       else if (state.view === 'quiz') revealNext();
       return;
     }
-    if (key === 'Enter' && state.view === 'start' && !onControl) {
+    if (key === 'Enter' && state.view === 'start' && !(e.target.closest && e.target.closest('button, a'))) {
       e.preventDefault();
       startQuiz();
       return;
@@ -669,11 +905,9 @@
     if (state.view === 'quiz') {
       if (key === 'ArrowRight') { e.preventDefault(); goToQuestion(state.qIndex + 1); }
       else if (key === 'ArrowLeft') { e.preventDefault(); goToQuestion(state.qIndex - 1); }
-      else if (key === 'a' || key === 'A') { revealAll(); }
-      else if (key === 'Escape') { if (state.scoresOpen) toggleScores(false); }
+      else if (key === 'a' || key === 'A') revealAll();
     }
     if (key === 'f' || key === 'F') { e.preventDefault(); toggleFullscreen(); }
-    else if (key === 's' || key === 'S') { if (state.view === 'quiz') toggleScores(); }
   }
 
   // =====================================================================

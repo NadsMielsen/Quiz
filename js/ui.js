@@ -69,6 +69,7 @@
     sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
     list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
     alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   };
 
   function icon(name, size) {
@@ -164,6 +165,49 @@
     }
   }
 
+  // ---------- avatar photos ----------
+  /**
+   * Reads an image file, centre-crops it to a square and returns a small data URL
+   * (WebP when the browser can encode it, otherwise JPEG).
+   */
+  function imageToSquare(file, size) {
+    size = size || 256;
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type || '')) {
+        reject(new Error('Please choose an image file (JPG, PNG, WebP…).'));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) throw new Error('That image looks empty.');
+          const s = Math.min(w, h);
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+          let out = canvas.toDataURL('image/webp', 0.86);
+          if (out.indexOf('data:image/webp') !== 0) out = canvas.toDataURL('image/jpeg', 0.86);
+          URL.revokeObjectURL(url);
+          resolve(out);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not read that image — try a JPG or PNG.'));
+      };
+      img.src = url;
+    });
+  }
+
   // ---------- misc ----------
   function formatDate(iso) {
     const d = new Date(iso);
@@ -177,6 +221,7 @@
     toast: toast,
     confirmDialog: confirmDialog,
     copyText: copyText,
+    imageToSquare: imageToSquare,
     formatDate: formatDate,
   };
 })();
