@@ -71,9 +71,9 @@ Players (`top10quiz:roster:v1`, including each player's `teamId`) and teams (`to
 
 ## Built-in quizzes
 
-Two quizzes ship with the app and are installed into the library once (deleting them later doesn't bring them back):
+Built-in quizzes ship with the app and are installed into the library once (deleting them later doesn't bring them back):
 
-- **2026-quizzen** — a 10-question quiz where every list is a 2026 source (snapshot or year list), with a Danish/global mix and themes chosen so most people can name several likely top-10 entries:
+- **2026-quizzen** — a 12-question quiz where every list is a 2026 source (snapshot or year list), with a Danish/global mix and themes chosen so most people can name several likely top-10 entries:
 
   | # | Question | Theme |
   | --- | --- | --- |
@@ -87,6 +87,8 @@ Two quizzes ship with the app and are installed into the library once (deleting 
   | 8 | Danmarks 10 største virksomheder (2026) | Dansk · erhverv (Børsen Top 1000, 2026) |
   | 9 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped 2026) |
   | 10 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
+  | 11 | Sinfuls 10 frækkeste byer i 2026 | Dansk · sex & forbrug (Sinful, Året der gik 2026 — sexlegetøj pr. indbygger) |
+  | 12 | FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026) | Dansk · sex & internet (FindErotik Indblik, Danskernes sexliv i tal 2026 — Google-søgedata) |
 
   Every question's source line is shown under the prompt on the big screen. Where sources tie or define things specially, the note says so (e.g. Tetris and Minecraft share 1st and Skyrim and The Witcher 3 share 9th among best-selling games; Netflix ranks seasons separately). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
 - **Den store emoji-nytårsquiz 2026** — an **emoji quiz** with 39 rebuses in four categories (*Det så og lyttede vi til* · *Det handler om politik & samfund* · *Det sport & godt* · *Det var talk of the town*), imported from the deck and answer sheet by Nicolai Adamsen & Stine Olsen. Every question has four emojis and an answer headline; where the deck used an emoji picture (flags, newer emojis) the picture ships in `assets/emoji/`. Emoji quizzes can be presented, shared, exported, duplicated and deleted like any other quiz; they are not edited in the Top 10 builder (their card has no **Edit** button, and opening `builder.html?id=…` redirects to Present), so a built-in emoji edition is replaced by bumping its `id`/`replaces` like the 2026 quiz.

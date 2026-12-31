@@ -1,13 +1,14 @@
 /* Built-in quizzes. They are copied into the browser's quiz library once
    (see QuizStore.installBuiltins).
-   - q_builtin_2026_v5: Top 10 quiz (editable in the builder)
+   - q_builtin_2026_v8: Top 10 quiz (editable in the builder); v8 adds two Denmark 2026 themes
+     (Sinful's "frækkeste byer" and FindErotik's most-Googled sex toy words)
    - q_builtin_emoji_2026: emoji rebus quiz, imported from "Den store emoji-nytårsquiz 2026"
      by Nicolai Adamsen & Stine Olsen. Emoji tokens prefixed with "img:" live in assets/emoji/.
    - q_builtin_demo: small Top 10 demo */
 window.BUILTIN_QUIZZES = [
   {
-    id: 'q_builtin_2026_v5',
-    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4'], // older editions; swapped out if untouched
+    id: 'q_builtin_2026_v8',
+    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4', 'q_builtin_2026_v5', 'q_builtin_2026_v6', 'q_builtin_2026_v7'], // older editions; swapped out if untouched
     title: '2026-quizzen',
     questions: [
       {
@@ -178,6 +179,40 @@ window.BUILTIN_QUIZZES = [
           'Enhedslisten',
           'Radikale Venstre',
           'Danmarksdemokraterne',
+        ],
+      },
+      {
+        id: 'qq_2026_11',
+        prompt: 'Sinfuls 10 frækkeste byer i 2026',
+        note: 'Kilde: Sinful · Året der gik 2026 (sexlegetøj pr. indbygger ift. landsgennemsnittet; kun Sinfuls egne ordrer)',
+        items: [
+          'Langeskov (2,37× gennemsnittet)',
+          'Esbjerg (2,19×)',
+          'Liseleje (2,14×)',
+          'Aarhus N (2,06×)',
+          'Hornsyld (1,94×)',
+          'Aalborg Øst (1,91×)',
+          'Agedrup (1,88×)',
+          'Randers C (1,73×)',
+          'Ryslinge (1,70×)',
+          'Tørring (1,66×)',
+        ],
+      },
+      {
+        id: 'qq_2026_12',
+        prompt: 'FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026)',
+        note: 'Kilde: FindErotik Indblik · Danskernes sexliv i tal 2026 (Google Ads-søgedata, nov. 2024-okt. 2026; sexdukke, glidecreme og fleshlight deler 4.-6.-pladsen, womanizer og strap on deler 9.-10.-pladsen; »vibrator« og »dildo« indgår ikke, fordi Google ikke opgiver tal for dem)',
+        items: [
+          'Lingeri (14.800/md.)',
+          'Sexlegetøj (8.100/md.)',
+          'Butt plug (4.400/md.)',
+          'Sexdukke (3.600/md.)',
+          'Glidecreme (3.600/md.)',
+          'Fleshlight (3.600/md.)',
+          'Penisring (2.900/md.)',
+          'Satisfyer (2.400/md.)',
+          'Womanizer (1.900/md.)',
+          'Strap on (1.900/md.)',
         ],
       },
     ],
