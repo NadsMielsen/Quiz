@@ -44,9 +44,13 @@
     const issues = Store.validateQuiz(quiz).issues;
     const ready = issues.length === 0;
     const n = quiz.questions.length;
+    const isEmoji = quiz.type === 'emoji';
     return h('article', { class: 'quiz-card', 'data-id': quiz.id },
       h('div', { class: 'quiz-card-top' },
-        h('span', { class: 'chip' }, n === 1 ? '1 question' : n + ' questions'),
+        h('div', { class: 'quiz-card-chips' },
+          h('span', { class: 'chip' }, n === 1 ? '1 question' : n + ' questions'),
+          isEmoji ? h('span', { class: 'chip chip-emoji', title: 'One emoji is revealed at a time — points depend on how many were needed' }, 'Emoji quiz') : null
+        ),
         h('span', { class: 'pill ' + (ready ? 'ready' : 'draft'), title: ready ? 'Ready to present' : issues.join(' ') }, ready ? 'Ready' : 'Draft')
       ),
       h('h3', { class: 'quiz-card-title' }, quiz.title || 'Untitled quiz'),
@@ -55,7 +59,8 @@
         ready
           ? h('a', { class: 'btn btn-primary', href: 'present.html?id=' + encodeURIComponent(quiz.id) }, icon('play', 16), 'Present')
           : h('button', { class: 'btn btn-primary is-disabled', type: 'button', 'data-action': 'cant-present', title: issues[0] }, icon('play', 16), 'Present'),
-        h('a', { class: 'btn btn-soft', href: 'builder.html?id=' + encodeURIComponent(quiz.id) }, icon('pencil', 15), 'Edit')
+        // The builder edits Top 10 quizzes; emoji quizzes are presented as-is (duplicate/export still work)
+        isEmoji ? null : h('a', { class: 'btn btn-soft', href: 'builder.html?id=' + encodeURIComponent(quiz.id) }, icon('pencil', 15), 'Edit')
       ),
       h('div', { class: 'quiz-card-tools' },
         toolBtn('link', 'Copy share link', 'link'),

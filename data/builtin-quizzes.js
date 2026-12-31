@@ -1,5 +1,9 @@
 /* Built-in quizzes. They are copied into the browser's quiz library once
-   (see QuizStore.installBuiltins), after which they can be edited freely. */
+   (see QuizStore.installBuiltins).
+   - q_builtin_2026_v5: Top 10 quiz (editable in the builder)
+   - q_builtin_emoji_2026: emoji rebus quiz, imported from "Den store emoji-nytårsquiz 2026"
+     by Nicolai Adamsen & Stine Olsen. Emoji tokens prefixed with "img:" live in assets/emoji/.
+   - q_builtin_demo: small Top 10 demo */
 window.BUILTIN_QUIZZES = [
   {
     id: 'q_builtin_2026_v5',
@@ -175,6 +179,248 @@ window.BUILTIN_QUIZZES = [
           'Radikale Venstre',
           'Danmarksdemokraterne',
         ],
+      },
+    ],
+  },
+  {
+    id: 'q_builtin_emoji_2026',
+    type: 'emoji',
+    title: 'Den store emoji-nytårsquiz 2026',
+    credit: 'Emoji rebuses by Nicolai Adamsen & Stine Olsen',
+    questions: [
+      {
+        id: 'qq_emoji_2026_01',
+        category: 'Det så og lyttede vi til',
+        emojis: ['📚', '📺', '🦉', '⚡'],
+        answer: 'Harry Potter og De Vises Sten får seriepremiere på HBO Max juledag.',
+      },
+      {
+        id: 'qq_emoji_2026_02',
+        category: 'Det så og lyttede vi til',
+        emojis: ['img:building.png', '🌊', '⛵', '👁️'],
+        answer: 'The Odyssey af Christopher Nolan får biografpremiere.',
+      },
+      {
+        id: 'qq_emoji_2026_03',
+        category: 'Det så og lyttede vi til',
+        emojis: ['img:microphone.png', '🛟', '🥇', '💋'],
+        answer: 'Saveus og Guldimund vinder P3 Lytterhittet med »Vil du noget?«',
+      },
+      {
+        id: 'qq_emoji_2026_04',
+        category: 'Det så og lyttede vi til',
+        emojis: ['🎪', '🚼', 'img:microphone.png', '🧑‍💻'],
+        answer: 'Bieberchella – Justin Bieber synger duet med sit yngre jeg via sin laptop.',
+      },
+      {
+        id: 'qq_emoji_2026_05',
+        category: 'Det så og lyttede vi til',
+        emojis: ['⏰', '🏰', '🎥', '🤳'],
+        answer: 'Sønderthon 2.0 – Rasmus Søndergaard streamer fra Gavnø Slot i 15 dage.',
+      },
+      {
+        id: 'qq_emoji_2026_06',
+        category: 'Det så og lyttede vi til',
+        emojis: ['🧛', '🕵️', '🦇', '🍸'],
+        answer: 'Robert Pattinson bliver den nye James Bond.',
+      },
+      {
+        id: 'qq_emoji_2026_07',
+        category: 'Det så og lyttede vi til',
+        emojis: ['img:clapper.png', '😬', '🤥', '👋'],
+        answer: 'Alle elsker Rasmus bliver trukket tilbage af TV 2, som siger undskyld.',
+      },
+      {
+        id: 'qq_emoji_2026_08',
+        category: 'Det så og lyttede vi til',
+        emojis: ['🌴', 'img:car.png', '🎮', 'img:six.png'],
+        answer: 'GTA VI udkommer efter 13 års ventetid.',
+      },
+      {
+        id: 'qq_emoji_2026_09',
+        category: 'Det så og lyttede vi til',
+        emojis: ['👠', '👗', '👹', '2️⃣'],
+        answer: 'The Devil Wears Prada 2 får premiere 20 år efter originalen.',
+      },
+      {
+        id: 'qq_emoji_2026_10',
+        category: 'Det så og lyttede vi til',
+        emojis: ['🎙️', '🌊', '💛', '💙'],
+        answer: 'Benjamin Hav interviewer Zelenskyj på YouTube.',
+      },
+      {
+        id: 'qq_emoji_2026_11',
+        category: 'Det så og lyttede vi til',
+        emojis: ['🏝️', '🐇', '🏟️', '🎤'],
+        answer: 'Bad Bunny står for pauseshowet ved Super Bowl.',
+      },
+      {
+        id: 'qq_emoji_2026_12',
+        category: 'Det handler om politik & samfund',
+        emojis: ['img:money.png', '🧾', '🛒', '🥦'],
+        answer: 'Fødevarechecken – over to millioner danskere har ret til den.',
+      },
+      {
+        id: 'qq_emoji_2026_13',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🚜', '🐖', '🏛️', '🗳️'],
+        answer: 'Grisevelfærd bliver et stort tema i den danske valgkamp.',
+      },
+      {
+        id: 'qq_emoji_2026_14',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🗽', '🔵', '🏆', '🗳️'],
+        answer: 'Demokraterne vinder flertal i både Senatet og Repræsentanternes Hus.',
+      },
+      {
+        id: 'qq_emoji_2026_15',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🤳', '💬', '👶', '❌'],
+        answer: '15-årsgrænse på sociale medier – regeringen sender forslaget i høring.',
+      },
+      {
+        id: 'qq_emoji_2026_16',
+        category: 'Det handler om politik & samfund',
+        emojis: ['💬', 'img:pistol.png', '🏘️', '🐺'],
+        answer: 'Ulvedebatten – skal vi skyde ulvene eller lære at leve med dem?',
+      },
+      {
+        id: 'qq_emoji_2026_17',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🌍', '🎒', '📙', 'img:chart-down.png'],
+        answer: 'PISA – danske bundrekorder i læsning, matematik og naturfag.',
+      },
+      {
+        id: 'qq_emoji_2026_18',
+        category: 'Det handler om politik & samfund',
+        emojis: ['✈️', '👮', '🗽', '🛢️'],
+        answer: 'Nicolás Maduro, Venezuelas præsident, bliver taget til fange af USA.',
+      },
+      {
+        id: 'qq_emoji_2026_19',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🥷', '🧑‍💻', '🔓', '🆔'],
+        answer: 'CPR-lækket – uvedkommende får adgang til ca. 8,8 mio. personers data.',
+      },
+      {
+        id: 'qq_emoji_2026_20',
+        category: 'Det handler om politik & samfund',
+        emojis: ['📬', '🚱', '📢', '🚨'],
+        answer: 'Ny beredskabspjece og nyt sirenesignal for luftalarm i Danmark.',
+      },
+      {
+        id: 'qq_emoji_2026_21',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🛢️', 'img:money.png', 'img:chart-up.png', '⛽'],
+        answer: 'Benzin og diesel bliver dyrere på grund af krigen i Mellemøsten.',
+      },
+      {
+        id: 'qq_emoji_2026_22',
+        category: 'Det handler om politik & samfund',
+        emojis: ['🧊', '🤝', 'img:flag-us.png', 'img:flag-greenland.png'],
+        answer: 'Grønland, Danmark og USA indgår en aftale om sikkerhed i Arktis.',
+      },
+      {
+        id: 'qq_emoji_2026_23',
+        category: 'Det sport & godt',
+        emojis: ['🍁', '🌮', '🍔', '⚽'],
+        answer: 'Fodbold-VM afholdes i USA, Canada og Mexico.',
+      },
+      {
+        id: 'qq_emoji_2026_24',
+        category: 'Det sport & godt',
+        emojis: ['👨', '🏆', '🛑', '🏸'],
+        answer: 'Viktor Axelsen indstiller karrieren.',
+      },
+      {
+        id: 'qq_emoji_2026_25',
+        category: 'Det sport & godt',
+        emojis: ['❄️', 'img:flag-denmark.png', '🥈', '⛸️'],
+        answer: 'Viktor Hald Thorup vinder OL-sølv i fællesstart på skøjter.',
+      },
+      {
+        id: 'qq_emoji_2026_26',
+        category: 'Det sport & godt',
+        emojis: ['😭', '⛔', 'img:flag-czechia.png', '⚽'],
+        answer: 'Danmark misser fodbold-VM efter nederlag på straffespark mod Tjekkiet.',
+      },
+      {
+        id: 'qq_emoji_2026_27',
+        category: 'Det sport & godt',
+        emojis: ['🛏️', '🏋️‍♀️', '🧘‍♂️', '💦'],
+        answer: 'Reformerpilates hitter stort.',
+      },
+      {
+        id: 'qq_emoji_2026_28',
+        category: 'Det sport & godt',
+        emojis: ['3️⃣', '👏', '🥇', '🤾‍♂️'],
+        answer: 'Håndboldherrerne vinder EM og har nu både OL-, VM- og EM-guld.',
+      },
+      {
+        id: 'qq_emoji_2026_29',
+        category: 'Det sport & godt',
+        emojis: ['🍝', 'img:mountain.png', 'img:wing.png', 'img:cyclist.png'],
+        answer: 'Jonas Vingegaard vinder Giro d’Italia som den første dansker.',
+      },
+      {
+        id: 'qq_emoji_2026_30',
+        category: 'Det sport & godt',
+        emojis: ['img:hourglass.png', '😁', 'img:soccer.png', '🏆'],
+        answer: 'AGF bliver dansk mester for første gang i 40 år.',
+      },
+      {
+        id: 'qq_emoji_2026_31',
+        category: 'Det var talk of the town',
+        emojis: ['💼', '🗣️', 'img:book.png', '🤖'],
+        answer: 'Martin Thorborg skriver sin selvbiografi med hjælp fra AI.',
+      },
+      {
+        id: 'qq_emoji_2026_32',
+        category: 'Det var talk of the town',
+        emojis: ['💸', '🔁', '📲', '🏷️'],
+        answer: 'MobilePay får nyt logo og varsler navneskifte til Vipps i januar 2027.',
+      },
+      {
+        id: 'qq_emoji_2026_33',
+        category: 'Det var talk of the town',
+        emojis: ['img:picture.png', 'img:crown.png', '👩‍🎨', '🤬'],
+        answer: 'Kong Frederiks første officielle malede portræt skaber stor debat.',
+      },
+      {
+        id: 'qq_emoji_2026_34',
+        category: 'Det var talk of the town',
+        emojis: ['🍰', '📵', '📗', '🤒'],
+        answer: 'Tobias Hamann udgiver Influenza og tager en pause fra sociale medier.',
+      },
+      {
+        id: 'qq_emoji_2026_35',
+        category: 'Det var talk of the town',
+        emojis: ['👑', '🫖', '👮', '⚖️'],
+        answer: 'Den tidligere britiske prins Andrew bliver anholdt.',
+      },
+      {
+        id: 'qq_emoji_2026_36',
+        category: 'Det var talk of the town',
+        emojis: ['4️⃣', '🧑‍🚀', '🚀', '🌕'],
+        answer: 'Artemis II sender fire astronauter rundt om Månen.',
+      },
+      {
+        id: 'qq_emoji_2026_37',
+        category: 'Det var talk of the town',
+        emojis: ['👨‍🦳', '⚡', '🚗', '🪽'],
+        answer: 'Elon Musk demonstrerer Teslas nye »flyvende bil«.',
+      },
+      {
+        id: 'qq_emoji_2026_38',
+        category: 'Det var talk of the town',
+        emojis: ['🕶️', '🌇', '🌑', '☀️'],
+        answer: 'Solformørkelsen den 12. august.',
+      },
+      {
+        id: 'qq_emoji_2026_39',
+        category: 'Det var talk of the town',
+        emojis: ['💻', '🛒', '🥩', 'img:ice.png'],
+        answer: 'Hackerangreb rammer kølediske og frysere i svenske supermarkeder.',
       },
     ],
   },

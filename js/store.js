@@ -24,6 +24,11 @@
   }
 
   // ---------- model ----------
+  // Two quiz types share the library, the roster and the presenter:
+  //   'top10' (default): hidden Top 10 lists — guess the 10th place, the rank is the score
+  //   'emoji': emoji rebuses — one emoji is revealed at a time, points depend on how many were needed
+  const MAX_EMOJIS = 8;
+
   function normalizeItems(items) {
     const out = [];
     for (let i = 0; i < ITEM_COUNT; i++) {
@@ -40,12 +45,38 @@
     return { id: newId('qq'), prompt: q.prompt || '', note: q.note || '', items: normalizeItems(q.items) };
   }
 
+  /** Emoji tokens: a literal emoji ("📚") or a bundled picture ("img:building.png" → assets/emoji/). */
+  function normalizeEmojis(list) {
+    const out = [];
+    if (!Array.isArray(list)) return out;
+    for (const e of list) {
+      if (typeof e !== 'string') continue;
+      const s = e.trim();
+      if (!s) continue;
+      out.push(s.slice(0, 120));
+      if (out.length >= MAX_EMOJIS) break;
+    }
+    return out;
+  }
+
+  function normalizeEmojiQuestion(rq) {
+    return {
+      id: typeof rq.id === 'string' && rq.id ? rq.id : newId('qq'),
+      category: typeof rq.category === 'string' ? rq.category.trim().slice(0, 80) : '',
+      emojis: normalizeEmojis(rq.emojis),
+      answer: typeof rq.answer === 'string' ? rq.answer.trim() : '',
+    };
+  }
+
   function normalizeQuiz(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const now = new Date().toISOString();
+    const type = raw.type === 'emoji' ? 'emoji' : 'top10';
     const quiz = {
       id: typeof raw.id === 'string' && raw.id ? raw.id : newId('q'),
+      type: type,
       title: typeof raw.title === 'string' ? raw.title.trim() : '',
+      credit: typeof raw.credit === 'string' ? raw.credit.trim().slice(0, 160) : '',
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
       questions: [],
@@ -53,12 +84,16 @@
     const list = Array.isArray(raw.questions) ? raw.questions : [];
     for (const rq of list) {
       if (!rq || typeof rq !== 'object') continue;
-      quiz.questions.push({
-        id: typeof rq.id === 'string' && rq.id ? rq.id : newId('qq'),
-        prompt: typeof rq.prompt === 'string' ? rq.prompt.trim() : '',
-        note: typeof rq.note === 'string' ? rq.note.trim() : '',
-        items: normalizeItems(rq.items),
-      });
+      if (type === 'emoji') {
+        quiz.questions.push(normalizeEmojiQuestion(rq));
+      } else {
+        quiz.questions.push({
+          id: typeof rq.id === 'string' && rq.id ? rq.id : newId('qq'),
+          prompt: typeof rq.prompt === 'string' ? rq.prompt.trim() : '',
+          note: typeof rq.note === 'string' ? rq.note.trim() : '',
+          items: normalizeItems(rq.items),
+        });
+      }
     }
     return quiz;
   }
@@ -72,6 +107,14 @@
     if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
       issues.push('Add at least one question.');
       return { ok: false, issues };
+    }
+    if (quiz.type === 'emoji') {
+      quiz.questions.forEach((q, i) => {
+        const n = i + 1;
+        if (!q.emojis || !q.emojis.length) issues.push('Question ' + n + ' needs at least one emoji.');
+        if (!q.answer || !q.answer.trim()) issues.push('Question ' + n + ' needs an answer.');
+      });
+      return { ok: issues.length === 0, issues };
     }
     quiz.questions.forEach((q, i) => {
       const n = i + 1;
@@ -164,15 +207,15 @@
   }
 
   function shareable(quiz) {
+    const type = quiz.type === 'emoji' ? 'emoji' : 'top10';
     return {
       id: quiz.id,
+      type: type,
       title: quiz.title || '',
-      questions: (quiz.questions || []).map(q => ({
-        id: q.id,
-        prompt: q.prompt || '',
-        note: q.note || '',
-        items: normalizeItems(q.items),
-      })),
+      credit: quiz.credit || '',
+      questions: (quiz.questions || []).map(q => type === 'emoji'
+        ? { id: q.id, category: q.category || '', emojis: normalizeEmojis(q.emojis), answer: q.answer || '' }
+        : { id: q.id, prompt: q.prompt || '', note: q.note || '', items: normalizeItems(q.items) }),
     };
   }
 
@@ -213,7 +256,9 @@
       if (!questions.length) continue;
       quizzes.push(normalizeQuiz({
         id: item.id,
+        type: item.type,
         title: item.title,
+        credit: item.credit,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
         questions: questions,

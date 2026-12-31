@@ -1,11 +1,19 @@
 # Top 10 Quiz
 
-A small static web app for running Top 10 quizzes in a room. You create a quiz, put the **Present** screen on a TV or projector, and the quiz itself happens out loud:
+A small static web app for running quiz nights in a room — **Top 10 quizzes** and **emoji quizzes**. Put the **Present** screen on a TV or projector and the quiz itself happens out loud. Both quiz types share the same player rail: registered players, photos, teams and scores.
+
+Top 10 rounds (the default quiz type):
 
 - Each question hides a ranked Top 10 list (e.g. *Most-streamed songs on Spotify of all time*).
 - Players guess something they think is on the list — without going over.
 - A guess at **#10 scores 10 points**, #9 scores 9, … #1 scores 1. Anything outside the top 10 scores **0**.
 - Closest to 10th place wins the round.
+
+Emoji rounds (e.g. the built-in *Den store emoji-nytårsquiz 2026*):
+
+- One emoji is revealed at a time; players guess what the emojis have in common.
+- A correct answer is worth **4 points after the first emoji**, 3 after the second, 2 after the third and 1 after the fourth.
+- Players or teams can also be docked points by hand (**−** / **+** on every card) — e.g. for a wrong guess.
 
 No account, no backend, no build step — plain HTML, CSS and JavaScript.
 
@@ -14,8 +22,8 @@ No account, no backend, no build step — plain HTML, CSS and JavaScript.
 | Page | What it does |
 | --- | --- |
 | `index.html` | Your quiz library (saved in this browser). Create, import, present, edit, copy share link, export, duplicate, delete. |
-| `builder.html` | Create/edit a quiz: prompt, optional source/note, ten ranked answers (reorderable). Autosaves as you type. |
-| `present.html` | The big-screen display: reveal answers one at a time (#1 → #10), optional scoreboard. |
+| `builder.html` | Create/edit a Top 10 quiz: prompt, optional source/note, ten ranked answers (reorderable). Autosaves as you type. |
+| `present.html` | The big-screen display for both quiz types: reveal Top 10 answers (#1 → #10) or emojis one at a time, with the player rail and scoreboard. |
 
 ## Presenting
 
@@ -23,12 +31,18 @@ No account, no backend, no build step — plain HTML, CSS and JavaScript.
 2. Press `Space` / click **Reveal** to reveal the next rank, #1 first so the 10-pointer is saved for last. `Reveal all` (or `A`) skips ahead.
 3. After a question, **Next question** (or `→`) moves on. After the last one, **Finish quiz** shows the final podium.
 
+### Emoji quizzes
+
+1. **Start quiz** (`Space`), then press `Space` / **Reveal emoji** to bring up the next emoji. Unrevealed emojis appear as sealed, striped slots, and a chip under the board shows what a correct answer is worth right now (4 pts after the 1st emoji, 3 after the 2nd, 2 after the 3rd, 1 after the 4th).
+2. When a player or team knows the answer, drag their card onto the emoji board (or tap the card, then tap the board). They score the current value and appear as a pill under the board, e.g. `Team 1 +4 · 1 emoji`. Each contestant can answer a question once; click a pill to take the points back.
+3. When the fourth emoji is showing, `Space` reveals the answer (the question's category is shown above the board). `Reveal all` (or `A`) shows every emoji and the answer at once.
+
 Keyboard shortcuts:
 
 | Key | Action |
 | --- | --- |
-| `Space` | Start quiz / reveal next answer |
-| `A` | Reveal all remaining answers |
+| `Space` | Start quiz / reveal next answer (emoji quizzes: next emoji, then the answer) |
+| `A` | Reveal everything for the question |
 | `←` / `→` | Previous / next question |
 | `F` | Toggle fullscreen |
 | `Esc` | Cancel a picked-up player / a drag (or leave fullscreen) |
@@ -41,6 +55,7 @@ The right-hand side is the **player rail** — it stays visible for the whole qu
 - **Award points by dragging:** drag a player (or team) card from the rail onto a revealed answer in the Top 10 list. The row lights up with the points it is worth (e.g. `#7 · +7 pts`); drop it and the contestant is attached to that answer with an avatar pill and the rank's points. Each contestant can hold one answer per question — dragging them to a different answer moves their points. Drag works with mouse, touch and pen.
 - **Tap alternative:** tap a player/team card (it highlights), then tap the revealed answer they guessed. `Esc` cancels.
 - **Undo:** click a contestant's pill on an answer to remove them from it. **Remove** (`×` on a solo player's card) deletes a player and their points; **Reset scores** zeroes everyone but keeps names, teams and photos.
+- **Manual points (− / +):** every player and team card has **−** and **+** buttons around its score. Click them at any time to give −1 or +1 point by hand — e.g. −1 for a wrong guess. Scores can go negative, and the adjustment counts everywhere (rail, podium, stored session). While you click, the cards stay put; a second later the rail re-sorts by score.
 - Totals update in the rail as you go (leader in gold) and the final screen shows a podium with avatars. **Play again** resets reveals and points but keeps the players and teams.
 
 ### Playing in teams
@@ -74,6 +89,7 @@ Two quizzes ship with the app and are installed into the library once (deleting 
   | 10 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
 
   Every question's source line is shown under the prompt on the big screen. Where sources tie or define things specially, the note says so (e.g. Tetris and Minecraft share 1st and Skyrim and The Witcher 3 share 9th among best-selling games; Netflix ranks seasons separately). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
+- **Den store emoji-nytårsquiz 2026** — an **emoji quiz** with 39 rebuses in four categories (*Det så og lyttede vi til* · *Det handler om politik & samfund* · *Det sport & godt* · *Det var talk of the town*), imported from the deck and answer sheet by Nicolai Adamsen & Stine Olsen. Every question has four emojis and an answer headline; where the deck used an emoji picture (flags, newer emojis) the picture ships in `assets/emoji/`. Emoji quizzes can be presented, shared, exported, duplicated and deleted like any other quiz; they are not edited in the Top 10 builder (their card has no **Edit** button, and opening `builder.html?id=…` redirects to Present), so a built-in emoji edition is replaced by bumping its `id`/`replaces` like the 2026 quiz.
 - **Demo quiz** — the original two-question example (illustrative data).
 
 Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
@@ -106,15 +122,16 @@ All paths are relative, so it works fine from the `/Quiz/` sub-path.
 
 ```
 index.html      home / quiz library
-builder.html    quiz editor
-present.html    presentation mode
-data/builtin-quizzes.js  built-in quizzes (Året 2026 + demo), installed into the library once
+builder.html    quiz editor (Top 10 quizzes)
+present.html    presentation mode (Top 10 and emoji quizzes)
+data/builtin-quizzes.js  built-in quizzes (2026-quizzen, emoji quiz, demo), installed into the library once
+assets/emoji/   emoji pictures used by the emoji quiz (img: tokens in the quiz data)
 css/style.css   all styling (dark theme, responsive, presentation-first)
-js/store.js     data model, localStorage library + player roster, import/export, share links, demo seed
+js/store.js     data model (top10 + emoji quizzes), localStorage library + player roster + teams, import/export, share links
 js/ui.js        DOM helper, inline SVG icons, toast, confirm dialog, clipboard, avatar image resizing
 js/home.js      home page logic
 js/builder.js   builder logic
-js/present.js   present mode logic (reveal, navigation, player rail, drag & drop scoring, avatars, fullscreen)
+js/present.js   present mode logic (reveal, emoji board, navigation, player rail, teams, drag & drop scoring, manual ± points, avatars, fullscreen)
 ```
 
 ### Quiz JSON format
@@ -137,3 +154,33 @@ js/present.js   present mode logic (reveal, navigation, player rail, drag & drop
 ```
 
 `items` always has exactly 10 entries, ordered from #1 to #10.
+
+### Emoji quiz JSON format
+
+Emoji quizzes use the same envelope with `"type": "emoji"`:
+
+```json
+{
+  "format": "top10quiz",
+  "version": 1,
+  "id": "q_emoji123",
+  "type": "emoji",
+  "title": "Den store emoji-nytårsquiz 2026",
+  "credit": "Emoji rebuses by Nicolai Adamsen & Stine Olsen",
+  "questions": [
+    {
+      "id": "qq_emoji_29",
+      "category": "Det sport & godt",
+      "emojis": ["🍝", "img:mountain.png", "img:wing.png", "img:cyclist.png"],
+      "answer": "Jonas Vingegaard vinder Giro d’Italia som den første dansker."
+    }
+  ]
+}
+```
+
+- `type` is `"top10"` (the default when omitted) or `"emoji"`.
+- `credit` is an optional line under the title on the start screen.
+- `emojis` holds 1–8 tokens in reveal order: a literal emoji, or `img:<file>` for a bundled picture in `assets/emoji/`.
+- `category` is optional and shown above the board; `answer` is the headline revealed at the end.
+- Scoring: with N emojis, a correct answer after the k-th emoji scores N − k + 1 points (at least 1). Nothing can be scored before the first emoji is revealed.
+- Session state for emoji quizzes lives in the same session object (`emoji: { <questionIndex>: { shown, answer, solves: [{ id, pts, shown }] } }`); manual ± points are stored in `adjust: { <contestantId>: n }` for both quiz types.

@@ -9,6 +9,7 @@
   const avatarInput = document.getElementById('avatar-file');
   const SEALED_WIDTHS = ['42%', '34%', '48%', '32%', '40%', '36%', '46%', '34%', '38%', '44%'];
   const HINT_DEFAULT = 'Drag a player or team onto the answer they guessed — or tap one, then tap the answer.';
+  const HINT_EMOJI = 'Drag a player or team onto the emoji board when they get it — or tap one, then tap the board.';
 
   let quiz = null;
   let shared = false;
@@ -20,6 +21,7 @@
   let drag = null;            // pointer drag in progress
   let photoTargetId = null;   // player whose photo is being chosen
   let teamDialogCloser = null; // closes the open team dialog (null when none is open)
+  let resortTimer = null;     // delayed re-sort of the rail after manual ± clicks
 
   // =====================================================================
   // Boot: resolve the quiz (from a share link or from the local library)
@@ -73,8 +75,12 @@
   // =====================================================================
   // Session state (kept in sessionStorage so a refresh doesn't lose the game)
   // =====================================================================
+  // Session shape:
+  //   revealed / assignments : Top 10 quiz (which rows are open, who is on which answer)
+  //   emoji                  : emoji quiz progress per question { shown, answer, solves: [{ id, pts, shown }] }
+  //   adjust                 : manual ± points per contestant id (both quiz types)
   function defaultSession() {
-    return { view: 'start', qIndex: 0, revealed: {}, assignments: {} };
+    return { view: 'start', qIndex: 0, revealed: {}, assignments: {}, adjust: {}, emoji: {} };
   }
 
   function loadSession() {
@@ -106,6 +112,39 @@
         }
       }
       d.assignments = clean;
+
+      // Manual ± adjustments typed in by the host, keyed by contestant id
+      d.adjust = {};
+      if (raw.adjust && typeof raw.adjust === 'object') {
+        for (const id of Object.keys(raw.adjust)) {
+          if (!ids.has(id)) continue;
+          const n = Math.trunc(Number(raw.adjust[id]));
+          if (n && isFinite(n)) d.adjust[id] = Math.max(-999, Math.min(999, n));
+        }
+      }
+
+      // Emoji quiz progress: how many emojis are shown, whether the answer is revealed, who solved it and for how much
+      d.emoji = {};
+      if (quiz.type === 'emoji' && raw.emoji && typeof raw.emoji === 'object') {
+        for (const key of Object.keys(raw.emoji)) {
+          const qi = parseInt(key, 10);
+          if (!(qi >= 0 && qi < quiz.questions.length)) continue;
+          const r = raw.emoji[key];
+          if (!r || typeof r !== 'object') continue;
+          const max = quiz.questions[qi].emojis.length;
+          const shown = Math.min(Math.max(parseInt(r.shown, 10) || 0, 0), max);
+          const solves = [];
+          if (Array.isArray(r.solves)) {
+            for (const s of r.solves) {
+              if (!s || typeof s !== 'object' || !ids.has(s.id) || solves.some(x => x.id === s.id)) continue;
+              const pts = Math.trunc(Number(s.pts));
+              const after = Math.min(Math.max(parseInt(s.shown, 10) || 1, 1), Math.max(max, 1));
+              solves.push({ id: s.id, pts: isFinite(pts) ? Math.max(-99, Math.min(99, pts)) : 1, shown: after });
+            }
+          }
+          d.emoji[qi] = { shown: shown, answer: r.answer === true, solves: solves };
+        }
+      }
       return d;
     } catch (e) {
       return d;
@@ -151,11 +190,19 @@
     return null;
   }
 
+  /** A contestant's score: Top 10 answers + emoji solves + manual ± adjustments. */
   function totalFor(contestantId) {
     let total = 0;
     for (const key of Object.keys(state.assignments)) {
       if (state.assignments[key].includes(contestantId)) total += parseInt(key.split(':')[1], 10) + 1;
     }
+    for (const key of Object.keys(state.emoji || {})) {
+      const st = state.emoji[key];
+      if (st && Array.isArray(st.solves)) {
+        for (const s of st.solves) if (s.id === contestantId) total += s.pts;
+      }
+    }
+    total += (state.adjust && state.adjust[contestantId]) || 0;
     return total;
   }
 
@@ -213,6 +260,91 @@
     refreshRoster();
   }
 
+  /** Manual ± adjustment (e.g. −1 for a wrong answer). Any contestant can go below zero. */
+  function adjustScore(contestantId, delta) {
+    if (!contestantById(contestantId)) return;
+    if (!state.adjust) state.adjust = {};
+    const next = (state.adjust[contestantId] || 0) + delta;
+    if (next) state.adjust[contestantId] = next; else delete state.adjust[contestantId];
+    saveSession();
+    // Keep the cards where they are while the host clicks ± a few times, then re-sort by score.
+    refreshRoster({ keepOrder: true });
+    clearTimeout(resortTimer);
+    resortTimer = setTimeout(() => {
+      resortTimer = null;
+      if (!drag && state && state.view === 'quiz') refreshRoster();
+    }, 1100);
+  }
+
+  // ---------- emoji quiz ----------
+  function isEmojiQuiz() { return quiz.type === 'emoji'; }
+
+  /** Per-question emoji progress: how many emojis are shown, is the answer revealed, who has answered. */
+  function emojiState(qi) {
+    if (!state.emoji) state.emoji = {};
+    const max = quiz.questions[qi].emojis.length;
+    if (!state.emoji[qi]) state.emoji[qi] = { shown: 0, answer: false, solves: [] };
+    const st = state.emoji[qi];
+    if (typeof st.shown !== 'number' || st.shown < 0) st.shown = 0;
+    if (st.shown > max) st.shown = max;
+    if (!Array.isArray(st.solves)) st.solves = [];
+    return st;
+  }
+
+  /**
+   * Points for naming what the emojis have in common when `shown` emojis are on the board:
+   * 4 for the 1st emoji, 3 for the 2nd, 2 for the 3rd, 1 for the 4th — in general total − shown + 1 (min 1).
+   * Nothing is scored before the first emoji is revealed.
+   */
+  function emojiPointsAt(qi, shown) {
+    if (shown < 1) return 0;
+    const total = quiz.questions[qi].emojis.length;
+    return Math.max(1, total - shown + 1);
+  }
+
+  function solvedIn(qi, contestantId) {
+    return emojiState(qi).solves.some(s => s.id === contestantId);
+  }
+
+  /** Emoji quiz: a contestant answers the current question — worth whatever is left at the current reveal level. */
+  function assignEmoji(contestantId) {
+    if (!isEmojiQuiz() || !contestantById(contestantId)) return;
+    const qi = state.qIndex;
+    const st = emojiState(qi);
+    const pts = emojiPointsAt(qi, st.shown);
+    if (pts < 1) {
+      toast('Reveal an emoji first — the score depends on how many emojis were needed', 'error');
+      return;
+    }
+    if (st.solves.some(s => s.id === contestantId)) {
+      toast(contestantById(contestantId).name + ' already got this one');
+      return;
+    }
+    st.solves.push({ id: contestantId, pts: pts, shown: st.shown });
+    saveSession();
+    refreshEmoji(-1);
+    refreshRoster();
+  }
+
+  function unassignEmoji(contestantId) {
+    const st = emojiState(state.qIndex);
+    const left = st.solves.filter(s => s.id !== contestantId);
+    if (left.length === st.solves.length) return;
+    st.solves = left;
+    saveSession();
+    refreshEmoji(-1);
+    refreshRoster();
+  }
+
+  /** Removes a contestant's emoji solves and manual adjustment (when a team is dissolved or a player deleted). */
+  function dropContestantFromScoring(id) {
+    for (const key of Object.keys(state.emoji || {})) {
+      const st = state.emoji[key];
+      if (st && Array.isArray(st.solves)) st.solves = st.solves.filter(s => s.id !== id);
+    }
+    if (state.adjust) delete state.adjust[id];
+  }
+
   // ---------- avatars ----------
   function initialsOf(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -265,7 +397,7 @@
   // Views
   // =====================================================================
   function render() {
-    document.title = (quiz.title || 'Untitled quiz') + ' · Top 10 Quiz';
+    document.title = (quiz.title || 'Untitled quiz') + ' · ' + (isEmojiQuiz() ? 'Emoji Quiz' : 'Top 10 Quiz');
     app.innerHTML = '';
     if (state.view === 'start') app.appendChild(viewStart());
     else if (state.view === 'end') app.appendChild(viewEnd());
@@ -283,6 +415,45 @@
   }
 
   function viewStart() {
+    return isEmojiQuiz() ? viewStartEmoji() : viewStartTop10();
+  }
+
+  function viewStartEmoji() {
+    const n = quiz.questions.length;
+    const maxN = Math.max(1, ...quiz.questions.map(q => (q.emojis || []).length));
+    const strip = h('div', { class: 'scoring-strip' });
+    for (let k = 1; k <= maxN; k++) {
+      const pts = Math.max(1, maxN - k + 1);
+      const label = k === 1 ? '1st emoji' : k === 2 ? '2nd emoji' : k === 3 ? '3rd emoji' : k + 'th emoji';
+      strip.appendChild(scorePill(label, pts + (pts === 1 ? ' pt' : ' pts'), k === 1 ? 'hot' : ''));
+    }
+    const rule = maxN === 4
+      ? ['they score ', h('strong', null, '4 points after the first emoji'), ', 3 after the second, 2 after the third and 1 after the fourth']
+      : ['they score ', h('strong', null, maxN + ' points if they only need the first emoji'), ', one point less for each extra emoji'];
+    return h('div', { class: 'start-screen' },
+      h('p', { class: 'eyebrow' }, 'Emoji quiz'),
+      h('h1', { class: 'start-title' }, quiz.title || 'Untitled quiz'),
+      quiz.credit ? h('p', { class: 'start-credit' }, quiz.credit) : null,
+      h('p', { class: 'start-sub' }, n === 1 ? '1 question' : n + ' questions'),
+      strip,
+      h('p', { class: 'rules-line' },
+        'One emoji is revealed at a time. When a player or team knows what the emojis have in common, drag them onto the emoji board: ',
+        rule,
+        '. A ', h('strong', null, 'wrong guess'), ' can be penalised with the ', h('strong', null, '− button'), ' on the player card.'
+      ),
+      h('button', { class: 'btn btn-primary start-btn', type: 'button', 'data-action': 'start' },
+        'Start quiz', icon('play', 22), h('kbd', null, 'Space')
+      ),
+      h('p', { class: 'start-foot' },
+        'Tip: press ', h('kbd', null, 'F'), ' for fullscreen. Once the quiz starts, Space reveals the next emoji.'
+      ),
+      shared
+        ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'data-action': 'save-shared' }, icon('download', 15), 'Save to my quizzes')
+        : null
+    );
+  }
+
+  function viewStartTop10() {
     const n = quiz.questions.length;
     const strip = h('div', { class: 'scoring-strip' },
       scorePill('#10', '10 pts', 'hot'),
@@ -351,10 +522,10 @@
   }
 
   function viewQuiz() {
-    return h('div', { class: 'present-shell' },
+    return h('div', { class: 'present-shell' + (isEmojiQuiz() ? ' emoji-mode' : '') },
       topBar(),
-      mainArea(),
-      controlsArea(),
+      isEmojiQuiz() ? emojiMain(-1) : mainArea(),
+      isEmojiQuiz() ? emojiControls() : controlsArea(),
       playerRail()
     );
   }
@@ -377,11 +548,20 @@
     );
   }
 
+  /** A question counts as done on the progress dots: all rows open (Top 10) or the answer revealed (emoji). */
+  function questionDone(i) {
+    if (isEmojiQuiz()) {
+      const st = state.emoji && state.emoji[i];
+      return !!(st && (st.answer || st.shown >= quiz.questions[i].emojis.length));
+    }
+    return allRevealed(i);
+  }
+
   function progressEl() {
     const total = quiz.questions.length;
-    const dots = h('div', { class: 'progress-dots' });
+    const dots = h('div', { class: 'progress-dots' + (total > 16 ? ' dense' : '') });
     for (let i = 0; i < total; i++) {
-      dots.appendChild(h('i', { class: i === state.qIndex ? 'current' : (allRevealed(i) ? 'done' : '') }));
+      dots.appendChild(h('i', { class: i === state.qIndex ? 'current' : (questionDone(i) ? 'done' : '') }));
     }
     return h('div', { class: 'present-progress', id: 'present-progress' },
       h('span', { class: 'progress-label' }, 'Question ' + (state.qIndex + 1) + ' of ' + total),
@@ -477,6 +657,134 @@
     );
   }
 
+  // ---------- emoji quiz: board, answer, solvers ----------
+  /** An emoji token is either a literal emoji or "img:<file>" pointing at a bundled picture in assets/emoji/. */
+  function emojiGlyphEl(token) {
+    if (token.indexOf('img:') === 0) {
+      return h('img', { class: 'emoji-img', src: 'assets/emoji/' + token.slice(4), alt: '', draggable: false });
+    }
+    return h('span', { class: 'emoji-char' }, token);
+  }
+
+  function emojiMain(justIndex) {
+    const qi = state.qIndex;
+    const q = currentQuestion();
+    const list = q.emojis || [];
+    const n = list.length;
+    const st = emojiState(qi);
+    const pts = emojiPointsAt(qi, st.shown);
+
+    // The board is the drop target: revealed emojis sit next to sealed "hidden" slots
+    const board = h('div', {
+      class: 'emoji-board' + (pts > 0 ? ' can-drop' : ''),
+      id: 'emoji-board',
+      'data-slots': String(n),
+    });
+    for (let i = 0; i < n; i++) {
+      if (i < st.shown) {
+        board.appendChild(h('span', { class: 'emoji-slot revealed' + (i === justIndex ? ' just' : ''), 'data-slot': String(i + 1) },
+          emojiGlyphEl(list[i])));
+      } else {
+        board.appendChild(h('span', { class: 'emoji-slot locked', 'data-slot': String(i + 1), 'aria-label': 'Hidden emoji' },
+          icon('lock', 24)));
+      }
+    }
+
+    let worth;
+    if (st.shown < 1) {
+      worth = h('p', { class: 'emoji-worth idle', id: 'emoji-worth' },
+        icon('lock', 14), 'Reveal an emoji — then a correct answer scores ' + n + (n === 1 ? ' pt' : ' pts'));
+    } else {
+      worth = h('p', { class: 'emoji-worth' + (st.shown === 1 ? ' gold' : ''), id: 'emoji-worth' },
+        icon('sparkles', 15),
+        st.shown >= n ? 'All ' + n + ' emojis shown: ' : 'Correct right now: ',
+        '+' + pts + (pts === 1 ? ' pt' : ' pts'),
+        st.shown < n ? h('small', null, 'after ' + st.shown + ' of ' + n + ' emojis') : null
+      );
+    }
+
+    const answer = st.answer
+      ? h('div', { class: 'emoji-answer revealed', id: 'emoji-answer' },
+          h('span', { class: 'emoji-answer-label' }, 'Answer'),
+          h('span', { class: 'emoji-answer-text' }, q.answer || '—')
+        )
+      : h('div', { class: 'emoji-answer hidden', id: 'emoji-answer' },
+          h('span', { class: 'sealed emoji-sealed' }, icon('lock', 12), h('span', { class: 'sealed-label' }, 'Answer hidden'))
+        );
+
+    const solves = h('div', { class: 'emoji-solves', id: 'emoji-solves' });
+    if (st.solves.length) {
+      solves.appendChild(h('span', { class: 'emoji-solves-label' }, 'Correct'));
+      for (const s of st.solves) {
+        const c = contestantById(s.id);
+        if (!c) continue;
+        solves.appendChild(h('button', {
+          class: 'row-player solve-pill', type: 'button',
+          'data-action': 'unemoji', 'data-player': s.id,
+          title: 'Remove ' + c.name + ' (scored +' + s.pts + (s.pts === 1 ? ' pt' : ' pts') + ' after ' + s.shown + (s.shown === 1 ? ' emoji' : ' emojis') + ')',
+          'aria-label': 'Remove ' + c.name + ' from this question',
+        },
+          contestantAvatarEl(c, 'avatar-sm'),
+          h('span', { class: 'row-player-name' }, c.name),
+          h('span', { class: 'solve-pts' }, '+' + s.pts),
+          h('span', { class: 'solve-when' }, s.shown + (s.shown === 1 ? ' emoji' : ' emojis'))
+        ));
+      }
+    }
+
+    return h('main', { class: 'present-main emoji-main', id: 'emoji-main' },
+      q.category ? h('p', { class: 'emoji-category' }, q.category) : null,
+      board,
+      worth,
+      answer,
+      solves
+    );
+  }
+
+  function emojiControls() {
+    const qi = state.qIndex;
+    const total = quiz.questions.length;
+    const n = quiz.questions[qi].emojis.length;
+    const st = emojiState(qi);
+    const allShown = st.shown >= n;
+    const done = allShown && st.answer;
+    const isLast = qi === total - 1;
+    let primary;
+    if (!allShown) {
+      primary = h('button', { class: 'btn btn-primary btn-reveal', type: 'button', 'data-action': 'emoji-next' },
+        icon('eye', 17), 'Reveal emoji ' + (st.shown + 1) + ' of ' + n, h('kbd', null, 'Space')
+      );
+    } else if (!st.answer) {
+      primary = h('button', { class: 'btn btn-primary btn-reveal', type: 'button', 'data-action': 'emoji-answer' },
+        icon('sparkles', 17), 'Reveal answer', h('kbd', null, 'Space')
+      );
+    } else {
+      primary = h('span', { class: 'all-revealed', id: 'emoji-done' }, icon('check', 17), 'All revealed');
+    }
+    return h('footer', { class: 'present-controls', id: 'present-controls' },
+      h('div', { class: 'controls-row' },
+        h('div', { class: 'controls-left' },
+          h('button', { class: 'btn btn-ghost', type: 'button', 'data-action': 'prev', disabled: qi === 0, title: 'Previous question (←)' }, icon('chev-left', 16), 'Previous')
+        ),
+        h('div', { class: 'controls-center' },
+          primary,
+          !done
+            ? h('button', { class: 'btn btn-ghost', type: 'button', 'data-action': 'reveal-all', title: 'Show every emoji and the answer (A)' }, 'Reveal all')
+            : null
+        ),
+        h('div', { class: 'controls-right' },
+          h('button', {
+            class: 'btn ' + (done ? 'btn-primary' : 'btn-ghost'), type: 'button', 'data-action': 'next',
+            title: isLast ? 'Finish the quiz' : 'Next question (→)',
+          }, isLast ? 'Finish quiz' : 'Next question', icon('chev-right', 16))
+        )
+      ),
+      h('p', { class: 'present-hint' },
+        'One emoji at a time  ·  ', h('b', null, '1st emoji = ' + n + (n === 1 ? ' pt' : ' pts')), '  ·  2nd = ' + Math.max(1, n - 1) + ' pts  ·  …  ·  ', h('b', null, 'wrong guess → use − on the card')
+      )
+    );
+  }
+
   // ---------- the always-visible player rail ----------
   function playerRail() {
     return h('aside', { class: 'player-rail', 'aria-label': 'Players and scoreboard' },
@@ -489,7 +797,7 @@
           h('input', { class: 'input', id: 'add-player-input', type: 'text', placeholder: 'Add a player…', maxlength: 24, 'aria-label': 'Player name' }),
           h('button', { class: 'btn btn-primary', type: 'submit' }, 'Add')
         ),
-        h('p', { class: 'rail-hint', id: 'rail-hint' }, HINT_DEFAULT),
+        h('p', { class: 'rail-hint', id: 'rail-hint' }, isEmojiQuiz() ? HINT_EMOJI : HINT_DEFAULT),
         rosterListEl(),
         h('button', { class: 'btn btn-soft btn-block rail-new-team', type: 'button', 'data-action': 'new-team', title: 'Group players into a team that plays as one contestant' }, icon('users', 15), 'New team'),
         h('div', { class: 'rail-foot' },
@@ -499,14 +807,46 @@
     );
   }
 
-  /** The rail list: team cards (contestants) and solo player cards, best score first. */
-  function rosterListEl() {
+  /**
+   * Manual ±1 buttons for a contestant (e.g. −1 for a wrong answer). They sit at the right edge of the
+   * card next to the tool icons, so the avatar/name/points area stays a safe tap-and-drag target.
+   */
+  function stepButtons(c) {
+    return [
+      h('button', {
+        class: 'step-btn minus', type: 'button', 'data-action': 'score-minus', 'data-player': c.id,
+        title: '−1 point for ' + c.name, 'aria-label': 'Subtract 1 point from ' + c.name,
+      }, '−'),
+      h('button', {
+        class: 'step-btn plus', type: 'button', 'data-action': 'score-plus', 'data-player': c.id,
+        title: '+1 point for ' + c.name, 'aria-label': 'Add 1 point to ' + c.name,
+      }, '+'),
+    ];
+  }
+
+  /**
+   * The rail list: team cards (contestants) and solo player cards, best score first.
+   * With keepOrder the cards stay in their current on-screen order (used while clicking ± repeatedly).
+   */
+  function rosterListEl(keepOrder) {
     const list = h('ol', { class: 'roster', id: 'roster' });
-    const items = contestantList();
+    let items = contestantList();
+    if (keepOrder) {
+      const current = [...document.querySelectorAll('#roster > .player-card')].map(el => el.dataset.player);
+      if (current.length === items.length) {
+        const at = new Map(current.map((id, i) => [id, i]));
+        items = items.slice().sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
+      }
+    }
     if (!items.length) {
-      list.appendChild(h('li', { class: 'roster-empty' }, 'No players yet. Add the people in the room — then drag them onto the answer they guessed.'));
+      list.appendChild(h('li', { class: 'roster-empty' }, isEmojiQuiz()
+        ? 'No players yet. Add the people in the room — then drag a player or team onto the emoji board when they get it.'
+        : 'No players yet. Add the people in the room — then drag them onto the answer they guessed.'));
       return list;
     }
+    const dragTitle = isEmojiQuiz()
+      ? 'Drag onto the emoji board when they get it — or tap, then tap the board'
+      : 'Drag onto a revealed answer — or tap, then tap the answer';
     items.forEach((c, i) => {
       const leader = i === 0 && c.total > 0;
       const selected = armedPlayerId === c.id;
@@ -517,7 +857,7 @@
         list.appendChild(h('li', {
           class: classes,
           'data-player': c.id,
-          title: (names ? names + ' — ' : '') + 'Drag onto a revealed answer — or tap, then tap the answer',
+          title: (names ? names + ' — ' : '') + dragTitle,
         },
           teamClusterEl(c.members, 'avatar-md'),
           h('span', { class: 'player-meta' },
@@ -525,6 +865,7 @@
             h('span', { class: 'player-pts' }, String(c.total), ' ', h('small', null, 'pts'))
           ),
           h('span', { class: 'player-tools' },
+            stepButtons(c),
             h('button', {
               class: 'tool-btn', type: 'button', 'data-action': 'team-edit', 'data-player': c.id,
               title: 'Edit ' + c.name, 'aria-label': 'Edit team ' + c.name,
@@ -538,7 +879,7 @@
       list.appendChild(h('li', {
         class: classes,
         'data-player': p.id,
-        title: 'Drag onto a revealed answer — or tap, then tap the answer',
+        title: dragTitle,
       },
         avatarEl(p, 'avatar-md'),
         h('span', { class: 'player-meta' },
@@ -546,6 +887,7 @@
           h('span', { class: 'player-pts' }, String(c.total), ' ', h('small', null, 'pts'))
         ),
         h('span', { class: 'player-tools' },
+          stepButtons(c),
           h('button', {
             class: 'tool-btn', type: 'button', 'data-action': 'player-photo', 'data-player': p.id,
             title: p.photo ? 'Change photo' : 'Add photo',
@@ -569,9 +911,18 @@
     if (old) old.replaceWith(listEl(typeof justIndex === 'number' ? justIndex : -1));
   }
 
+  /** Re-renders the emoji board, answer, solvers and the controls/progress that depend on them. */
+  function refreshEmoji(justIndex) {
+    const old = document.getElementById('emoji-main');
+    if (old) old.replaceWith(emojiMain(typeof justIndex === 'number' ? justIndex : -1));
+    refreshControls();
+    refreshProgress();
+    updateArmedUi();
+  }
+
   function refreshControls() {
     const old = document.getElementById('present-controls');
-    if (old) old.replaceWith(controlsArea());
+    if (old) old.replaceWith(isEmojiQuiz() ? emojiControls() : controlsArea());
   }
 
   function refreshProgress() {
@@ -579,22 +930,26 @@
     if (old) old.replaceWith(progressEl());
   }
 
-  function refreshRoster() {
+  function refreshRoster(opts) {
     const old = document.getElementById('roster');
-    if (old) old.replaceWith(rosterListEl());
+    if (old) old.replaceWith(rosterListEl(opts && opts.keepOrder));
     const c = document.getElementById('rail-count');
     if (c) c.textContent = String(roster.length);
     updateArmedUi();
   }
 
-  /** Reflects the "player picked, now tap an answer" state in the UI. */
+  /** Reflects the "player picked, now tap an answer / the board" state in the UI. */
   function updateArmedUi() {
     const shell = app.querySelector('.present-shell');
     if (shell) shell.classList.toggle('armed', !!armedPlayerId);
     const hint = document.getElementById('rail-hint');
     if (hint) {
       const c = armedPlayerId ? contestantById(armedPlayerId) : null;
-      hint.textContent = c ? 'Now tap the answer ' + c.name + ' guessed. (Esc to cancel)' : HINT_DEFAULT;
+      hint.textContent = c
+        ? (isEmojiQuiz()
+            ? 'Now tap the emoji board if ' + c.name + ' got it. (Esc to cancel)'
+            : 'Now tap the answer ' + c.name + ' guessed. (Esc to cancel)')
+        : (isEmojiQuiz() ? HINT_EMOJI : HINT_DEFAULT);
       hint.classList.toggle('armed', !!c);
     }
     for (const card of app.querySelectorAll('.player-card')) {
@@ -618,7 +973,9 @@
     if (e.isPrimary === false) return;
     const target = e.target instanceof Element ? e.target : e.target.parentElement;
     if (!target) return;
-    if (target.closest('button, input, a, form')) return;
+    if (target.closest('input, a, form, dialog')) return;
+    // The whole card is a drag handle — even its ±/tool buttons: a plain click (no movement) still
+    // reaches the button, while moving the pointer drags the card (and swallows the click).
     const card = target.closest('.player-card');
     if (!card || !app.contains(card)) return;
     drag = {
@@ -630,6 +987,7 @@
       ghost: null,
       badge: null,
       overRow: null,
+      overBoard: null,
     };
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -647,8 +1005,13 @@
     e.preventDefault();
     moveGhost(e.clientX, e.clientY);
     const under = document.elementFromPoint(e.clientX, e.clientY);
-    const row = under && under.closest ? under.closest('.top-item.revealed') : null;
-    setDropRow(row && app.contains(row) ? row : null);
+    if (isEmojiQuiz()) {
+      const board = under && under.closest ? under.closest('#emoji-board') : null;
+      setDropBoard(board && app.contains(board) ? board : null);
+    } else {
+      const row = under && under.closest ? under.closest('.top-item.revealed') : null;
+      setDropRow(row && app.contains(row) ? row : null);
+    }
   }
 
   function startDragVisual() {
@@ -664,11 +1027,40 @@
     document.body.classList.add('is-dragging-player');
     const shell = app.querySelector('.present-shell');
     if (shell) shell.classList.add('is-dragging');
+    if (isEmojiQuiz()) {
+      // Only the emoji board is a drop target, and only once an emoji has been revealed
+      const board = document.getElementById('emoji-board');
+      if (board && board.classList.contains('can-drop')) board.classList.add('drop-ready');
+      return;
+    }
     for (const row of app.querySelectorAll('.top-item.revealed')) row.classList.add('drop-ready');
     const current = assignedIndexFor(state.qIndex, drag.playerId);
     if (current >= 0) {
       const row = app.querySelector('.top-item[data-rank="' + (current + 1) + '"]');
       if (row) row.classList.add('drop-origin');
+    }
+  }
+
+  /** Emoji quiz drag feedback: highlight the board and preview the points at the current reveal level. */
+  function setDropBoard(board) {
+    if (!drag || drag.overBoard === board) return;
+    if (drag.overBoard) drag.overBoard.classList.remove('drop-hover');
+    drag.overBoard = board;
+    const c = contestantById(drag.playerId);
+    if (board) {
+      const qi = state.qIndex;
+      const shown = emojiState(qi).shown;
+      const pts = emojiPointsAt(qi, shown);
+      const solved = solvedIn(qi, drag.playerId);
+      const valid = pts >= 1 && !solved; // only a new, scoreable answer highlights the board as a drop target
+      board.classList.toggle('drop-hover', valid);
+      drag.ghost.classList.toggle('over', valid);
+      if (solved) drag.badge.textContent = c ? c.name + ' already got this one' : '';
+      else if (pts < 1) drag.badge.textContent = 'Reveal an emoji first';
+      else drag.badge.textContent = '+' + pts + (pts === 1 ? ' pt' : ' pts') + ' · after ' + shown + (shown === 1 ? ' emoji' : ' emojis');
+    } else {
+      drag.ghost.classList.remove('over');
+      drag.badge.textContent = c ? c.name : '';
     }
   }
 
@@ -733,6 +1125,8 @@
     if (d.overRow) {
       const rank = parseInt(d.overRow.dataset.rank, 10);
       assignPlayer(state.qIndex, rank - 1, d.playerId);
+    } else if (d.overBoard) {
+      assignEmoji(d.playerId);
     }
   }
 
@@ -754,6 +1148,7 @@
   }
 
   function revealNext() {
+    if (isEmojiQuiz()) { emojiRevealNext(); return; }
     const qi = state.qIndex;
     const idx = nextHidden(qi);
     if (idx < 0) return;
@@ -765,6 +1160,7 @@
   }
 
   function revealAll() {
+    if (isEmojiQuiz()) { emojiRevealAll(); return; }
     const qi = state.qIndex;
     const rev = revealedOf(qi);
     if (rev.every(Boolean)) return;
@@ -773,6 +1169,35 @@
     refreshList(-1);
     refreshControls();
     refreshProgress();
+  }
+
+  /** Emoji quiz: reveal the next emoji; once all are shown, the next press reveals the answer. */
+  function emojiRevealNext() {
+    const qi = state.qIndex;
+    const st = emojiState(qi);
+    const n = quiz.questions[qi].emojis.length;
+    if (st.shown < n) {
+      st.shown += 1;
+      saveSession();
+      if (!drag) refreshEmoji(st.shown - 1);
+      return;
+    }
+    if (!st.answer) {
+      st.answer = true;
+      saveSession();
+      refreshEmoji(-1);
+    }
+  }
+
+  function emojiRevealAll() {
+    const qi = state.qIndex;
+    const st = emojiState(qi);
+    const n = quiz.questions[qi].emojis.length;
+    if (st.shown >= n && st.answer) return;
+    st.shown = n;
+    st.answer = true;
+    saveSession();
+    refreshEmoji(-1);
   }
 
   function goToQuestion(i) {
@@ -814,9 +1239,10 @@
       const left = state.assignments[key].filter(pid => pid !== id);
       if (left.length) state.assignments[key] = left; else delete state.assignments[key];
     }
+    dropContestantFromScoring(id);
     saveSession();
     refreshRoster();
-    refreshList(-1);
+    if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
   }
 
   // ---------- teams ----------
@@ -842,10 +1268,11 @@
       const left = state.assignments[key].filter(id => id !== teamId);
       if (left.length) state.assignments[key] = left; else delete state.assignments[key];
     }
+    dropContestantFromScoring(teamId);
     saveSession();
     if (armedPlayerId === teamId) armedPlayerId = null;
     refreshRoster();
-    refreshList(-1);
+    if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
   }
 
   /** Dialog to create or edit a team: its name and which players belong to it. */
@@ -947,7 +1374,8 @@
       } else {
         if (armedPlayerId && !contestantById(armedPlayerId)) armedPlayerId = null;
         refreshRoster();
-        refreshList(-1); // answer pills show the team's name / avatar cluster
+        // answer / solver pills show the team's name and avatar cluster
+        if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
       }
       finish();
     };
@@ -991,21 +1419,27 @@
   async function resetScores() {
     const yes = await confirmDialog({
       title: 'Reset scores?',
-      message: 'Every player and team goes back to 0 points. Players, teams and photos stay.',
+      message: 'Every player and team goes back to 0 points — scored answers and manual +/− adjustments are cleared. Players, teams and photos stay.',
       confirmLabel: 'Reset scores',
       danger: true,
     });
     if (!yes) return;
     state.assignments = {};
+    state.adjust = {};
+    for (const key of Object.keys(state.emoji || {})) {
+      if (state.emoji[key]) state.emoji[key].solves = [];
+    }
     saveSession();
     refreshRoster();
-    refreshList(-1);
+    if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
   }
 
   function playAgain() {
     armedPlayerId = null;
     state.revealed = {};
     state.assignments = {};
+    state.adjust = {};
+    state.emoji = {};
     state.qIndex = 0;
     state.view = 'start';
     saveSession();
@@ -1076,7 +1510,7 @@
       player.photo = dataUrl;
       if (!Store.savePlayers(roster)) toast('The photo could not be saved (browser storage is full)', 'error');
       refreshRoster();
-      refreshList(-1);
+      if (isEmojiQuiz()) refreshEmoji(-1); else refreshList(-1);
       refreshDialogAvatars(player.id);
       toast('Photo saved for ' + player.name, 'success');
     } catch (err) {
@@ -1100,6 +1534,11 @@
         case 'prev': goToQuestion(state.qIndex - 1); break;
         case 'next': goToQuestion(state.qIndex + 1); break;
         case 'unassign': unassignPlayer(actionEl.dataset.key, actionEl.dataset.player); break;
+        case 'emoji-next': emojiRevealNext(); break;
+        case 'emoji-answer': emojiRevealNext(); break; // all emojis are shown by then, so this reveals the answer
+        case 'unemoji': unassignEmoji(actionEl.dataset.player); break;
+        case 'score-minus': adjustScore(actionEl.dataset.player, -1); break;
+        case 'score-plus': adjustScore(actionEl.dataset.player, 1); break;
         case 'player-remove': removePlayer(actionEl.dataset.player); break;
         case 'player-photo': requestPhoto(actionEl.dataset.player); break;
         case 'new-team': openTeamDialog(null); break;
@@ -1120,6 +1559,16 @@
       return;
     }
     if (armedPlayerId) {
+      if (isEmojiQuiz()) {
+        const board = target.closest('#emoji-board');
+        if (board && app.contains(board)) {
+          const pid = armedPlayerId;
+          armedPlayerId = null;
+          assignEmoji(pid);
+          updateArmedUi();
+        }
+        return;
+      }
       const row = target.closest('.top-item.revealed');
       if (row && app.contains(row)) {
         const rank = parseInt(row.dataset.rank, 10);

@@ -24,6 +24,11 @@
     location.replace('index.html');
     return;
   }
+  // The builder edits Top 10 quizzes only — emoji quizzes are presented as-is
+  if (quiz.type === 'emoji') {
+    location.replace('present.html?id=' + encodeURIComponent(quiz.id));
+    return;
+  }
 
   let sel = 0;
   let saveTimer = null;
