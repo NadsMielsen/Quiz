@@ -2,8 +2,8 @@
    (see QuizStore.installBuiltins), after which they can be edited freely. */
 window.BUILTIN_QUIZZES = [
   {
-    id: 'q_builtin_2026_v3',
-    replaces: ['q_builtin_2026', 'q_builtin_2026_v2'], // older editions; swapped out if untouched
+    id: 'q_builtin_2026_v5',
+    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4'], // older editions; swapped out if untouched
     title: '2026-quizzen',
     questions: [
       {
@@ -42,23 +42,6 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_03',
-        prompt: 'De 10 mest læste artikler på Wikipedia i 2026',
-        note: 'Kilde: Wikimedia Foundation · engelsk Wikipedia, 1. jan–9. nov 2026',
-        items: [
-          'Deaths in 2026',
-          '2026 FIFA World Cup',
-          'The Odyssey (2026 film)',
-          'Spider-Man: Brand New Day',
-          '2026 Iran war',
-          'Obsession (2025 film)',
-          'Hayden Panettiere',
-          'Jeffrey Epstein',
-          'Anna’s Archive',
-          'Dhurandhar: The Revenge',
-        ],
-      },
-      {
-        id: 'qq_2026_04',
         prompt: 'De 10 mest indtjenende film nogensinde (2026)',
         note: 'Kilde: Box Office Mojo · billetindtægter gennem tiderne (dec. 2026)',
         items: [
@@ -75,7 +58,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_05',
+        id: 'qq_2026_04',
         prompt: 'Google: De 10 mest trendende søgninger i Danmark i 2026',
         note: 'Kilde: Google Danmark · Year in Search 2026 (9. december 2026)',
         items: [
@@ -92,7 +75,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_06',
+        id: 'qq_2026_05',
         prompt: 'Forbes’ 10 rigeste personer i verden (2026)',
         note: 'Kilde: Forbes’ World’s Billionaires List 2026 (marts)',
         items: [
@@ -109,7 +92,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_07',
+        id: 'qq_2026_06',
         prompt: 'Netflix’ 10 mest sete serier nogensinde (2026)',
         note: 'Kilde: Netflix Tudum · seere i de første 91 dage (status 2026; hver sæson rangeres for sig)',
         items: [
@@ -126,29 +109,12 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_08',
-        prompt: 'De 10 mest abonnerede YouTube-kanaler i verden (2026)',
-        note: 'Kilde: Wikipedia / Social Blade · abonnenter (december 2026)',
-        items: [
-          'MrBeast',
-          'T-Series',
-          'Cocomelon',
-          'SET India',
-          'Stokes Twins',
-          'Vlad and Niki',
-          'Kids Diana Show',
-          'KIMPRO',
-          'Like Nastya',
-          'Alejo Igoa',
-        ],
-      },
-      {
-        id: 'qq_2026_09',
+        id: 'qq_2026_07',
         prompt: 'De 10 bedst sælgende computerspil nogensinde (2026)',
-        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); Tetris og Minecraft deler 1.-pladsen',
+        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); Tetris og Minecraft deler 1.-pladsen, Skyrim og Witcher 3 deler 9.-pladsen',
         items: [
-          'Minecraft',
           'Tetris',
+          'Minecraft',
           'Grand Theft Auto V',
           'Red Dead Redemption 2',
           'Wii Sports',
@@ -160,7 +126,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_10',
+        id: 'qq_2026_08',
         prompt: 'Danmarks 10 største virksomheder (2026)',
         note: 'Kilde: Børsen Top 1000 · 2026 (omsætning, DKK mia.)',
         items: [
@@ -177,7 +143,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_11',
+        id: 'qq_2026_09',
         prompt: 'De 10 mest streamede podcasts i Danmark i 2026',
         note: 'Kilde: Spotify Wrapped 2026 · Danmark',
         items: [
@@ -194,7 +160,7 @@ window.BUILTIN_QUIZZES = [
         ],
       },
       {
-        id: 'qq_2026_12',
+        id: 'qq_2026_10',
         prompt: 'Folketingsvalget 2026: De 10 største partier',
         note: 'Kilde: Danmarks Statistik · valget 24. marts 2026',
         items: [

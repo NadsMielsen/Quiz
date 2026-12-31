@@ -49,24 +49,22 @@ Players and their photos live in `localStorage` (`top10quiz:roster:v1`) so the s
 
 Two quizzes ship with the app and are installed into the library once (deleting them later doesn't bring them back):
 
-- **2026-quizzen** — a 12-question quiz where every list is a 2026 source (snapshot or year list), with a Danish/global mix and themes chosen so most people can name several likely top-10 entries:
+- **2026-quizzen** — a 10-question quiz where every list is a 2026 source (snapshot or year list), with a Danish/global mix and themes chosen so most people can name several likely top-10 entries:
 
   | # | Question | Theme |
   | --- | --- | --- |
   | 1 | Danmarks 10 største byer (2026) | Dansk · geografi (Danmarks Statistik, 1. januar 2026) |
   | 2 | De 10 mest streamede sange i Danmark i 2026 | Dansk · musik (Spotify Wrapped 2026) |
-  | 3 | De 10 mest læste artikler på Wikipedia i 2026 | Global · kultur (Wikimedia Foundation, december 2026) |
-  | 4 | De 10 mest indtjenende film nogensinde (2026) | Global · film (Box Office Mojo, december 2026) |
-  | 5 | Google: De 10 mest trendende søgninger i Danmark i 2026 | Dansk · internet (Google Danmark, 9. december 2026) |
-  | 6 | Forbes' 10 rigeste personer i verden (2026) | Global · erhverv (Forbes World's Billionaires List 2026) |
-  | 7 | Netflix' 10 mest sete serier nogensinde (2026) | Global · streaming (Netflix Tudum, 2026) |
-  | 8 | De 10 mest abonnerede YouTube-kanaler i verden (2026) | Global · internet (Wikipedia/Social Blade, december 2026) |
-  | 9 | De 10 bedst sælgende computerspil nogensinde (2026) | Global · gaming (Wikipedia, 2026) |
-  | 10 | Danmarks 10 største virksomheder (2026) | Dansk · erhverv (Børsen Top 1000, 2026) |
-  | 11 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped 2026) |
-  | 12 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
+  | 3 | De 10 mest indtjenende film nogensinde (2026) | Global · film (Box Office Mojo, december 2026) |
+  | 4 | Google: De 10 mest trendende søgninger i Danmark i 2026 | Dansk · internet (Google Danmark, 9. december 2026) |
+  | 5 | Forbes' 10 rigeste personer i verden (2026) | Global · erhverv (Forbes World's Billionaires List 2026) |
+  | 6 | Netflix' 10 mest sete serier nogensinde (2026) | Global · streaming (Netflix Tudum, 2026) |
+  | 7 | De 10 bedst sælgende computerspil nogensinde (2026) | Global · gaming (Wikipedia, 2026) |
+  | 8 | Danmarks 10 største virksomheder (2026) | Dansk · erhverv (Børsen Top 1000, 2026) |
+  | 9 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped 2026) |
+  | 10 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
 
-  Every question's source line is shown under the prompt on the big screen. Where sources tie or define things specially, the note says so (e.g. Tetris and Minecraft share 1st among best-selling games; Netflix ranks seasons separately; the Wikipedia list covers 1 January–9 November 2026). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
+  Every question's source line is shown under the prompt on the big screen. Where sources tie or define things specially, the note says so (e.g. Tetris and Minecraft share 1st and Skyrim and The Witcher 3 share 9th among best-selling games; Netflix ranks seasons separately). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
 - **Demo quiz** — the original two-question example (illustrative data).
 
 Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
