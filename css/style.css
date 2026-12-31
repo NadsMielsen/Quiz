@@ -911,19 +911,32 @@ body.page-present {
 }
 .top-item.locked .item-text { display: flex; align-items: center; }
 
-.skeleton {
-  display: block;
+/* unrevealed answers: a sealed "redacted" pill with a lock — clearly hidden, never "loading" */
+.sealed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
   width: var(--w, 40%);
-  height: 0.72em;
+  min-width: 6.4em;
+  max-width: 24rem;
+  height: 1.55em;
+  padding: 0 0.75em 0 0.65em;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.06) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 2.4s linear infinite;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, 0.085) 0 6px, rgba(255, 255, 255, 0.015) 6px 12px);
+  color: var(--muted);
+  font-size: 0.58em;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
 }
-@keyframes shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
+.sealed .icon { flex: none; opacity: 0.75; }
+.sealed-label { overflow: hidden; text-overflow: ellipsis; }
 
 .pts {
   flex: none;

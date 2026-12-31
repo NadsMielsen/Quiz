@@ -45,6 +45,32 @@ The right-hand side is the **player rail** — it stays visible for the whole qu
 
 Players and their photos live in `localStorage` (`top10quiz:roster:v1`) so the same group is ready for the next quiz night. Scores are per quiz session in `sessionStorage`, so a refresh keeps them but a new tab starts with a clean score.
 
+## Built-in quizzes
+
+Two quizzes ship with the app and are installed into the library once (deleting them later doesn't bring them back):
+
+- **Året 2026** — a 12-question year-in-review quiz with a Danish/global mix. Every question has 10 ranked answers and a source line shown under the prompt on the big screen:
+
+  | # | Question | Theme |
+  | --- | --- | --- |
+  | 1 | De 10 mest streamede sange i Danmark i 2026 | Dansk · musik (Spotify Wrapped DK) |
+  | 2 | De 10 mest indtjenende film i verden i 2026 | Global · film (verdensomspændende billetindtægter) |
+  | 3 | De 10 mest streamede sange i verden på Spotify i 2026 | Global · musik (Spotify Wrapped) |
+  | 4 | EM i håndbold 2026: Slutstillingens 10 bedste lande | Dansk · sport (Danmark vandt guld hjemme i Herning) |
+  | 5 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped DK) |
+  | 6 | VM i fodbold 2026: Turneringens 10 mest scorende spillere | Global · sport (Golden Boot) |
+  | 7 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (valget 24. marts 2026) |
+  | 8 | Eurovision 2026: De 10 lande, der sluttede højest | Europæisk · musik (Danmark blev nr. 7) |
+  | 9 | Tour de France 2026: De 10 bedste i den samlede stilling | Global · sport (Mattias Skjelmose nr. 6) |
+  | 10 | De 10 mest streamede artister i verden på Spotify i 2026 | Global · musik (Spotify Wrapped) |
+  | 11 | Superligaen 2025/26: Slutstillingens 10 bedste hold | Dansk · sport (AGF tog guldet) |
+  | 12 | Vinter-OL 2026: De 10 lande med flest guldmedaljer | Global · sport (Milano-Cortina) |
+
+  The lists were compiled from public 2026 sources (Spotify Wrapped 2026, Box Office Mojo, IOC, FIFA, EHF, EBU, Danmarks Statistik, Superligaen/Tour de France). Ties are ordered as the official source does — e.g. Olympic medal table by gold, then silver, then bronze — and each question's source line says so. Double-check anything before the quiz night, and edit freely in the builder.
+- **Demo quiz** — the original two-question example (illustrative data).
+
+Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
+
 ## Sharing and moving quizzes
 
 - **Share link** — the whole quiz is packed into the URL (`present.html#q=…`). Whoever opens it goes straight to Present mode and can choose *Save to my quizzes*.
@@ -75,6 +101,7 @@ All paths are relative, so it works fine from the `/Quiz/` sub-path.
 index.html      home / quiz library
 builder.html    quiz editor
 present.html    presentation mode
+data/builtin-quizzes.js  built-in quizzes (Året 2026 + demo), installed into the library once
 css/style.css   all styling (dark theme, responsive, presentation-first)
 js/store.js     data model, localStorage library + player roster, import/export, share links, demo seed
 js/ui.js        DOM helper, inline SVG icons, toast, confirm dialog, clipboard, avatar image resizing

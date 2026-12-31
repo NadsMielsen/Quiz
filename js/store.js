@@ -3,7 +3,8 @@
   'use strict';
 
   const LIB_KEY = 'top10quiz:library:v1';
-  const SEED_KEY = 'top10quiz:seeded:v1';
+  const SEEN_KEY = 'top10quiz:builtin-seen:v1';
+  const LEGACY_SEED_KEY = 'top10quiz:seeded:v1'; // set by older versions that only seeded the demo quiz
   const ROSTER_KEY = 'top10quiz:roster:v1';
   const ITEM_COUNT = 10;
   const MAX_PHOTO_CHARS = 600000; // ~450 KB data URL guard per avatar
@@ -302,55 +303,39 @@
     }
   }
 
-  // ---------- demo ----------
-  const DEMO = {
-    title: 'Demo quiz',
-    questions: [
-      {
-        prompt: 'Most-streamed songs on Spotify of all time',
-        note: 'Demo data · replace with your own list',
-        items: [
-          'Blinding Lights – The Weeknd',
-          'Shape of You – Ed Sheeran',
-          'Someone You Loved – Lewis Capaldi',
-          'As It Was – Harry Styles',
-          'Sunflower – Post Malone & Swae Lee',
-          'One Dance – Drake',
-          'Believer – Imagine Dragons',
-          'Perfect – Ed Sheeran',
-          'Stay – The Kid LAROI & Justin Bieber',
-          'Dance Monkey – Tones and I',
-        ],
-      },
-      {
-        prompt: 'Highest-grossing films of all time',
-        note: 'Demo data · replace with your own list',
-        items: [
-          'Avatar',
-          'Avengers: Endgame',
-          'Avatar: The Way of Water',
-          'Titanic',
-          'Ne Zha 2',
-          'Star Wars: The Force Awakens',
-          'Avengers: Infinity War',
-          'Spider-Man: No Way Home',
-          'Inside Out 2',
-          'Jurassic World',
-        ],
-      },
-    ],
-  };
-
-  function seedDemoIfNeeded() {
+  // ---------- built-in quizzes ----------
+  // Built-ins (see data/builtin-quizzes.js) are copied into the local library once.
+  // Deleting one later does not bring it back: its id is remembered in `seen`.
+  function installBuiltins() {
     try {
-      if (localStorage.getItem(SEED_KEY)) return;
-      localStorage.setItem(SEED_KEY, '1');
-      if (readLibrary().length === 0) {
-        const q = normalizeQuiz(DEMO);
-        const lib = readLibrary();
-        lib.push(q);
-        writeLibrary(lib);
+      const builtins = Array.isArray(window.BUILTIN_QUIZZES) ? window.BUILTIN_QUIZZES : [];
+      if (!builtins.length) return;
+      let seen = null;
+      const rawSeen = localStorage.getItem(SEEN_KEY);
+      if (rawSeen !== null) {
+        try { seen = JSON.parse(rawSeen); } catch (e) { seen = null; }
       }
+      const lib = readLibrary();
+      if (!Array.isArray(seen)) {
+        seen = [];
+        // Libraries created before built-ins existed already contain the demo quiz.
+        if (localStorage.getItem(LEGACY_SEED_KEY) || lib.length) seen.push('q_builtin_demo');
+      }
+      const base = Date.now();
+      let changed = false;
+      builtins.forEach((raw, i) => {
+        const q = normalizeQuiz(raw);
+        if (seen.indexOf(q.id) >= 0) return;
+        if (!lib.some(x => x.id === q.id)) {
+          // Earlier entries in the built-in list sort first in the library.
+          q.createdAt = q.updatedAt = new Date(base - i * 1000).toISOString();
+          lib.push(q);
+          changed = true;
+        }
+        seen.push(q.id);
+      });
+      if (changed) writeLibrary(lib);
+      localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
     } catch (e) { /* storage unavailable — ignore */ }
   }
 
@@ -375,6 +360,6 @@
     encodeQuiz: encodeQuiz,
     decodeQuiz: decodeQuiz,
     shareLink: shareLink,
-    seedDemoIfNeeded: seedDemoIfNeeded,
+    installBuiltins: installBuiltins,
   };
 })();

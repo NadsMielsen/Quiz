@@ -7,7 +7,7 @@
 
   const app = document.getElementById('app');
   const avatarInput = document.getElementById('avatar-file');
-  const SKELETON_WIDTHS = ['46%', '38%', '52%', '34%', '44%', '40%', '50%', '36%', '42%', '48%'];
+  const SEALED_WIDTHS = ['42%', '34%', '48%', '32%', '40%', '36%', '46%', '34%', '38%', '44%'];
   const HINT_DEFAULT = 'Drag a player onto the answer they guessed — or tap a player, then tap the answer.';
 
   let quiz = null;
@@ -377,7 +377,11 @@
         h('span', { class: 'rank' }, String(rank)),
         revealed
           ? h('span', { class: 'item-text' }, q.items[i] || '—')
-          : h('span', { class: 'item-text' }, h('span', { class: 'skeleton', style: { '--w': SKELETON_WIDTHS[i] } })),
+          : h('span', { class: 'item-text' },
+              h('span', { class: 'sealed', style: { '--w': SEALED_WIDTHS[i] } },
+                icon('lock', 12), h('span', { class: 'sealed-label' }, 'Hidden')
+              )
+            ),
         revealed ? rowPlayersEl(qi, i) : null,
         h('span', { class: 'pts' }, rank + (rank === 1 ? ' pt' : ' pts'))
       ));

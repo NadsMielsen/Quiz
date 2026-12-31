@@ -8,7 +8,7 @@
   const countEl = document.getElementById('quiz-count');
   const fileInput = document.getElementById('import-file');
 
-  Store.seedDemoIfNeeded();
+  Store.installBuiltins();
 
   function render() {
     const quizzes = Store.listQuizzes();
