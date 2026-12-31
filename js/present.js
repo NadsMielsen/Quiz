@@ -595,6 +595,7 @@
     return h('main', { class: 'present-main' },
       h('h1', { class: 'present-prompt' }, q.prompt || 'Untitled question'),
       q.note ? h('p', { class: 'present-note' }, q.note) : null,
+      q.excluded ? h('p', { class: 'present-excluded' }, q.excluded) : null,
       listEl(-1)
     );
   }

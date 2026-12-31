@@ -94,6 +94,7 @@
         h('div', { class: 'key-body' },
           h('h3', { class: 'key-prompt' }, q.prompt || 'Untitled question'),
           q.note ? h('p', { class: 'key-note' }, q.note) : null,
+          q.excluded ? h('p', { class: 'key-excluded' }, q.excluded) : null,
           answers
         )
       ));

@@ -94,15 +94,15 @@ Built-in quizzes ship with the app and are installed into the library once (dele
   | 3 | De 10 mest indtjenende film nogensinde (2026) | Global · film (Box Office Mojo, december 2026) |
   | 4 | Google: De 10 mest trendende søgninger i Danmark i 2026 | Dansk · internet (Google Danmark, 9. december 2026) |
   | 5 | Forbes' 10 rigeste personer i verden (2026) | Global · erhverv (Forbes World's Billionaires List 2026) |
-  | 6 | Netflix' 10 mest sete serier nogensinde (2026) | Global · streaming (Netflix Tudum, 2026) |
-  | 7 | De 10 bedst sælgende computerspil nogensinde (2026) | Global · gaming (Wikipedia, 2026) |
+  | 6 | Netflix' 10 mest sete serier i de første 91 dage (2026) | Global · streaming (Netflix Tudum, 2026 — visninger i første 91 dage) |
+  | 7 | Circana: De 10 bedst sælgende spil i USA i 2026 | USA · gaming (Circana, 4. januar-28. november 2026 — dollarsalg) |
   | 8 | Danmarks 10 største virksomheder (2026) | Dansk · erhverv (Børsen Top 1000, 2026) |
   | 9 | De 10 mest streamede podcasts i Danmark i 2026 | Dansk · kultur (Spotify Wrapped 2026) |
   | 10 | Folketingsvalget 2026: De 10 største partier | Dansk · politik (Danmarks Statistik, 24. marts 2026) |
   | 11 | Sinfuls 10 frækkeste byer i 2026 | Dansk · sex & forbrug (Sinful, Året der gik 2026 — sexlegetøj pr. indbygger) |
   | 12 | FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026) | Dansk · sex & internet (FindErotik Indblik, Danskernes sexliv i tal 2026 — Google-søgedata) |
 
-  Every question's source line is shown under the prompt on the big screen, so it must never name an answer. Where sources tie or define things specially, the note says so without giving the entries away (e.g. tied ranks among best-selling games and among the most-searched sex-toy words, and that Netflix ranks seasons separately). Things left out of a list for a specific reason are noted instead (e.g. that Google gives no search figures for “vibrator” and “dildo”, so they cannot appear in that top 10). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
+  Every question's source line is shown under the prompt on the big screen, so it must never name an answer (or say that several entries share a rank). Entries deliberately left out of a list for a specific reason go in the optional **Not in the list** field instead, shown in small red text under the source (e.g. that Google gives no search figures for “vibrator” and “dildo”, so they cannot appear in that top 10). Double-check anything before the quiz night, and edit freely in the builder. Earlier editions of a built-in quiz are swapped out automatically if they were never edited.
 - **Den store emoji-nytårsquiz 2026** — an **emoji quiz** with 39 rebuses in four categories (*Det så og lyttede vi til* · *Det handler om politik & samfund* · *Det sport & godt* · *Det var talk of the town*), imported from the deck and answer sheet by Nicolai Adamsen & Stine Olsen. Every question has four emojis and an answer headline; where the deck used an emoji picture (flags, newer emojis) the picture ships in `assets/emoji/`. Emoji quizzes can be presented, shared, exported, duplicated and deleted like any other quiz; they are not edited in the Top 10 builder (their card has no **Edit** button, and opening `builder.html?id=…` redirects to Present), so a built-in emoji edition is replaced by bumping its `id`/`replaces` like the 2026 quiz.
 Built-in quizzes live in `data/builtin-quizzes.js`; add your own there if you want them shipped with the site.
 
@@ -163,13 +163,14 @@ js/present.js   present mode logic (reveal, emoji board with per-emoji targets, 
       "id": "qq_xyz789",
       "prompt": "Most-streamed songs on Spotify of all time",
       "note": "Source: Spotify, 2025",
+      "excluded": "Optional: something left out of the list, and why (shown in red under the source)",
       "items": ["#1 …", "#2 …", "#3 …", "#4 …", "#5 …", "#6 …", "#7 …", "#8 …", "#9 …", "#10 …"]
     }
   ]
 }
 ```
 
-`items` always has exactly 10 entries, ordered from #1 to #10.
+`items` always has exactly 10 entries, ordered from #1 to #10. `note` is the source line, and `excluded` is an optional extra line for entries deliberately left out of the top 10.
 
 ### Emoji quiz JSON format
 

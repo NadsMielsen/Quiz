@@ -37,11 +37,11 @@
   }
 
   function createQuestion() {
-    return { id: newId('qq'), prompt: '', note: '', items: normalizeItems([]) };
+    return { id: newId('qq'), prompt: '', note: '', excluded: '', items: normalizeItems([]) };
   }
 
   function cloneQuestion(q) {
-    return { id: newId('qq'), prompt: q.prompt || '', note: q.note || '', items: normalizeItems(q.items) };
+    return { id: newId('qq'), prompt: q.prompt || '', note: q.note || '', excluded: typeof q.excluded === 'string' ? q.excluded : '', items: normalizeItems(q.items) };
   }
 
   /** Emoji tokens: a literal emoji ("📚") or a bundled picture ("img:building.png" → assets/emoji/). */
@@ -90,6 +90,7 @@
           id: typeof rq.id === 'string' && rq.id ? rq.id : newId('qq'),
           prompt: typeof rq.prompt === 'string' ? rq.prompt.trim() : '',
           note: typeof rq.note === 'string' ? rq.note.trim() : '',
+          excluded: typeof rq.excluded === 'string' ? rq.excluded.trim() : '',
           items: normalizeItems(rq.items),
         });
       }
@@ -214,7 +215,7 @@
       credit: quiz.credit || '',
       questions: (quiz.questions || []).map(q => type === 'emoji'
         ? { id: q.id, category: q.category || '', emojis: normalizeEmojis(q.emojis), answer: q.answer || '' }
-        : { id: q.id, prompt: q.prompt || '', note: q.note || '', items: normalizeItems(q.items) }),
+        : { id: q.id, prompt: q.prompt || '', note: q.note || '', excluded: q.excluded || '', items: normalizeItems(q.items) }),
     };
   }
 

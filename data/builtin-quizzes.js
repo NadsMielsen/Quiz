@@ -1,13 +1,15 @@
 /* Built-in quizzes. They are copied into the browser's quiz library once
    (see QuizStore.installBuiltins).
-   - q_builtin_2026_v9: Top 10 quiz (editable in the builder); v8 added two Denmark 2026 themes
-     (Sinful's "frækkeste byer" and FindErotik's most-Googled sex toy words); v9 keeps answers out of the source notes
+   - q_builtin_2026_v10: Top 10 quiz (editable in the builder); v8 added two Denmark 2026 themes
+     (Sinful's "frækkeste byer" and FindErotik's most-Googled sex toy words); v9 kept answers out of
+     the source notes; v10 clarifies Netflix's 91-day views, drops tie mentions and moves excluded terms
+     to a separate "excluded" line shown in red below the source
    - q_builtin_emoji_2026: emoji rebus quiz, imported from "Den store emoji-nytårsquiz 2026"
      by Nicolai Adamsen & Stine Olsen. Emoji tokens prefixed with "img:" live in assets/emoji/. */
 window.BUILTIN_QUIZZES = [
   {
-    id: 'q_builtin_2026_v9',
-    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4', 'q_builtin_2026_v5', 'q_builtin_2026_v6', 'q_builtin_2026_v7', 'q_builtin_2026_v8'], // older editions; swapped out if untouched
+    id: 'q_builtin_2026_v10',
+    replaces: ['q_builtin_2026', 'q_builtin_2026_v2', 'q_builtin_2026_v3', 'q_builtin_2026_v4', 'q_builtin_2026_v5', 'q_builtin_2026_v6', 'q_builtin_2026_v7', 'q_builtin_2026_v8', 'q_builtin_2026_v9'], // older editions; swapped out if untouched
     title: '2026-quizzen',
     questions: [
       {
@@ -97,8 +99,8 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_06',
-        prompt: 'Netflix’ 10 mest sete serier nogensinde (2026)',
-        note: 'Kilde: Netflix Tudum · seere i de første 91 dage (status 2026; hver sæson rangeres for sig)',
+        prompt: 'Netflix’ 10 mest sete serier i de første 91 dage (2026)',
+        note: 'Kilde: Netflix Tudum · visninger i de første 91 dage efter premiere (status 2026; hver sæson rangeres for sig; en visning = sete timer ÷ spilletid, ikke unikke seere)',
         items: [
           'Squid Game – sæson 1',
           'Wednesday – sæson 1',
@@ -114,19 +116,19 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_07',
-        prompt: 'De 10 bedst sælgende computerspil nogensinde (2026)',
-        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); flere spil deler 1.-pladsen, og flere deler 9.-pladsen',
+        prompt: 'Circana: De 10 bedst sælgende spil i USA i 2026',
+        note: 'Kilde: Circana · year-to-date 2026 (4. januar-28. november 2026; dollarsalg af fysiske og digitale spil; ikke den endelige årsopgørelse)',
         items: [
-          'Tetris',
-          'Minecraft',
-          'Grand Theft Auto V',
-          'Red Dead Redemption 2',
-          'Wii Sports',
-          'Mario Kart 8 / Deluxe',
-          'PUBG: Battlegrounds',
-          'Terraria',
-          'The Elder Scrolls V: Skyrim',
-          'The Witcher 3: Wild Hunt',
+          'Grand Theft Auto VI',
+          'NBA 2K27',
+          'Resident Evil: Requiem',
+          'The Legend of Zelda: Ocarina of Time (2026)',
+          'Call of Duty: Modern Warfare 4',
+          '007 First Light',
+          'MLB: The Show 26',
+          'Crimson Desert',
+          'Madden NFL 27',
+          'Call of Duty: Black Ops II',
         ],
       },
       {
@@ -200,7 +202,8 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_12',
         prompt: 'FindErotik: De 10 mest søgte ord om sexlegetøj og lingeri i Danmark (2026)',
-        note: 'Kilde: FindErotik Indblik · Danskernes sexliv i tal 2026 (Google Ads-søgedata, nov. 2024-okt. 2026; flere ord deler 4.-6.-pladsen og 9.-10.-pladsen). Vigtigt: »vibrator« og »dildo« indgår ikke i listen, fordi Google ikke opgiver søgetal for dem',
+        note: 'Kilde: FindErotik Indblik · Danskernes sexliv i tal 2026 (Google Ads-søgedata, nov. 2024-okt. 2026)',
+        excluded: '»vibrator« og »dildo« indgår ikke i listen, fordi Google ikke opgiver søgetal for dem',
         items: [
           'Lingeri (14.800/md.)',
           'Sexlegetøj (8.100/md.)',

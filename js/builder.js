@@ -159,6 +159,18 @@
       scheduleSave();
     });
 
+    // excluded / not in the list (shown in red under the source on the big screen)
+    const excludedEl = h('input', {
+      class: 'input', id: 'q-excluded', type: 'text', maxlength: 200,
+      placeholder: 'Optional — e.g. something left out of the list, and why',
+      'aria-label': 'Not in the list',
+    });
+    excludedEl.value = q.excluded || '';
+    excludedEl.addEventListener('input', () => {
+      q.excluded = excludedEl.value;
+      scheduleSave();
+    });
+
     // ten ranked slots
     const slots = h('ol', { class: 'slot-list' });
     for (let i = 0; i < 10; i++) {
@@ -232,6 +244,10 @@
       h('div', { class: 'field' },
         h('label', { htmlFor: 'q-note' }, 'Source / note ', h('span', { class: 'opt' }, 'optional')),
         noteEl
+      ),
+      h('div', { class: 'field' },
+        h('label', { htmlFor: 'q-excluded' }, 'Not in the list ', h('span', { class: 'opt' }, 'optional — shown in red below the source')),
+        excludedEl
       ),
       h('div', { class: 'slots' },
         h('div', { class: 'slots-head' },
