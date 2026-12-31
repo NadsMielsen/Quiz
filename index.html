@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Top 10 Quiz — Guess the 10th place</title>
+  <meta name="description" content="Create Top 10 quizzes and present them on the big screen. Players guess the 10th place without going over.">
+  <meta name="theme-color" content="#070b18">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%23fbbf24'/%3E%3Ctext%20x='32'%20y='44'%20font-family='Arial,sans-serif'%20font-size='30'%20font-weight='900'%20text-anchor='middle'%20fill='%231a1305'%3E10%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-home">
+
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">10</span>
+      <span class="brand-name">Top 10 Quiz</span>
+    </a>
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="btn-import" type="button">Import</button>
+      <a class="btn btn-primary" href="builder.html?new=1">New quiz</a>
+    </div>
+  </header>
+
+  <main class="home-main">
+    <section class="hero">
+      <h1>Guess the 10th place<span class="dot">.</span></h1>
+      <p>Create a Top&nbsp;10 quiz, put it on the big screen and let the room shout out their guesses. A guess at #10 scores 10 points, #9 scores 9 — and anything outside the top ten scores nothing.</p>
+    </section>
+
+    <section aria-labelledby="library-title">
+      <div class="section-head">
+        <h2 id="library-title">Your quizzes</h2>
+        <span id="quiz-count" class="section-count"></span>
+      </div>
+      <div id="quiz-grid" class="quiz-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Quizzes are saved in this browser. Use Export or a share link to move them elsewhere.
+  </footer>
+
+  <input type="file" id="import-file" accept=".json,application/json" multiple hidden>
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Builder · Top 10 Quiz</title>
+  <meta name="theme-color" content="#070b18">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%23fbbf24'/%3E%3Ctext%20x='32'%20y='44'%20font-family='Arial,sans-serif'%20font-size='30'%20font-weight='900'%20text-anchor='middle'%20fill='%231a1305'%3E10%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-builder">
+
+  <header class="site-header builder-header">
+    <a class="brand brand-back" href="index.html" title="Back to my quizzes" aria-label="Back to my quizzes">
+      <span class="brand-mark">10</span>
+    </a>
+    <div class="builder-title-wrap">
+      <input id="quiz-title" class="quiz-title-input" type="text" placeholder="Untitled quiz" maxlength="80" autocomplete="off" aria-label="Quiz title">
+      <span id="save-status" class="save-status" aria-live="polite"></span>
+    </div>
+    <div class="header-actions builder-actions">
+      <button class="btn btn-ghost" id="btn-share" type="button">Copy link</button>
+      <button class="btn btn-ghost" id="btn-export" type="button">Export</button>
+      <button class="btn btn-primary" id="btn-present" type="button">Present</button>
+    </div>
+  </header>
+
+  <main class="builder-main">
+    <aside class="q-sidebar" aria-label="Questions">
+      <div class="sidebar-head">
+        <h2>Questions</h2>
+        <span id="q-progress" class="muted"></span>
+      </div>
+      <ol id="q-list" class="q-list"></ol>
+      <button id="btn-add-q" class="btn btn-soft btn-block" type="button">Add question</button>
+    </aside>
+
+    <section id="q-editor" class="q-editor" aria-label="Question editor"></section>
+  </main>
+
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/builder.js"></script>
+</body>
+</html>
