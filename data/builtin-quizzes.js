@@ -2,8 +2,8 @@
    (see QuizStore.installBuiltins), after which they can be edited freely. */
 window.BUILTIN_QUIZZES = [
   {
-    id: 'q_builtin_2026_v2',
-    replaces: ['q_builtin_2026'], // older edition of this quiz; swapped out if untouched
+    id: 'q_builtin_2026_v3',
+    replaces: ['q_builtin_2026', 'q_builtin_2026_v2'], // older editions; swapped out if untouched
     title: '2026-quizzen',
     questions: [
       {
@@ -42,25 +42,25 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_03',
-        prompt: 'Verdens 10 mest folkerige lande (2026)',
-        note: 'Kilde: FN’s befolkningsfremskrivning (UN WPP 2024) · 2026',
+        prompt: 'De 10 mest læste artikler på Wikipedia i 2026',
+        note: 'Kilde: Wikimedia Foundation · engelsk Wikipedia, 1. jan–9. nov 2026',
         items: [
-          'Indien',
-          'Kina',
-          'USA',
-          'Indonesien',
-          'Pakistan',
-          'Nigeria',
-          'Brasilien',
-          'Bangladesh',
-          'Rusland',
-          'Etiopien',
+          'Deaths in 2026',
+          '2026 FIFA World Cup',
+          'The Odyssey (2026 film)',
+          'Spider-Man: Brand New Day',
+          '2026 Iran war',
+          'Obsession (2025 film)',
+          'Hayden Panettiere',
+          'Jeffrey Epstein',
+          'Anna’s Archive',
+          'Dhurandhar: The Revenge',
         ],
       },
       {
         id: 'qq_2026_04',
         prompt: 'De 10 mest indtjenende film nogensinde (2026)',
-        note: 'Kilde: Box Office Mojo · billetindtægter gennem tiderne',
+        note: 'Kilde: Box Office Mojo · billetindtægter gennem tiderne (dec. 2026)',
         items: [
           'Avengers: Endgame',
           'Avatar',
@@ -76,19 +76,19 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_05',
-        prompt: 'De 10 mest streamede sange nogensinde på Spotify (2026)',
-        note: 'Kilde: Spotify · flest afspilninger nogensinde (december 2026)',
+        prompt: 'Google: De 10 mest trendende søgninger i Danmark i 2026',
+        note: 'Kilde: Google Danmark · Year in Search 2026 (9. december 2026)',
         items: [
-          'Blinding Lights – The Weeknd',
-          'Shape of You – Ed Sheeran',
-          'Sweater Weather – The Neighbourhood',
-          'Starboy – The Weeknd & Daft Punk',
-          'As It Was – Harry Styles',
-          'One Dance – Drake, Wizkid & Kyla',
-          'Sunflower – Post Malone & Swae Lee',
-          'Someone You Loved – Lewis Capaldi',
-          'Die With A Smile – Lady Gaga & Bruno Mars',
-          'Perfect – Ed Sheeran',
+          'Kandidattest',
+          'Solformørkelse',
+          'Sønderthon 2.0',
+          'Christian Eriksen',
+          'Fødevarecheck',
+          'GTA 6',
+          'Dolly Parton',
+          'Alle Elsker Rasmus',
+          'Ulv',
+          'Benzinpriser',
         ],
       },
       {
@@ -111,7 +111,7 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_07',
         prompt: 'Netflix’ 10 mest sete serier nogensinde (2026)',
-        note: 'Kilde: Netflix Tudum · seere i de første 91 dage (hver sæson rangeres for sig)',
+        note: 'Kilde: Netflix Tudum · seere i de første 91 dage (status 2026; hver sæson rangeres for sig)',
         items: [
           'Squid Game – sæson 1',
           'Wednesday – sæson 1',
@@ -145,7 +145,7 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_09',
         prompt: 'De 10 bedst sælgende computerspil nogensinde (2026)',
-        note: 'Kilde: Wikipedia · flest solgte eksemplarer; Tetris og Minecraft deler 1.-pladsen',
+        note: 'Kilde: Wikipedia · flest solgte eksemplarer (2026); Tetris og Minecraft deler 1.-pladsen',
         items: [
           'Minecraft',
           'Tetris',
@@ -162,7 +162,7 @@ window.BUILTIN_QUIZZES = [
       {
         id: 'qq_2026_10',
         prompt: 'Danmarks 10 største virksomheder (2026)',
-        note: 'Kilde: Børsen Top 1000 · omsætning (DKK mia.)',
+        note: 'Kilde: Børsen Top 1000 · 2026 (omsætning, DKK mia.)',
         items: [
           'A.P. Møller – Mærsk',
           'Novo Nordisk',
@@ -178,19 +178,19 @@ window.BUILTIN_QUIZZES = [
       },
       {
         id: 'qq_2026_11',
-        prompt: 'Danskernes 10 mest populære hunderacer (2025)',
-        note: 'Kilde: Dansk Hunderegister · nyregistrerede hunde i 2025',
+        prompt: 'De 10 mest streamede podcasts i Danmark i 2026',
+        note: 'Kilde: Spotify Wrapped 2026 · Danmark',
         items: [
-          'Labrador retriever',
-          'Bichon havanais',
-          'Golden retriever',
-          'Cocker spaniel',
-          'Puddelblanding',
-          'Blanding',
-          'Malteser',
-          'Shih tzu',
-          'Fransk bulldog',
-          'Dansk-svensk gårdhund',
+          'Mørkeland',
+          'Genstart',
+          'Fantino og Bonde',
+          'Third Ear',
+          'The Joe Rogan Experience',
+          'Vanvittig Verdenshistorie',
+          'Danske Drabssager',
+          'True Story',
+          'The Diary Of A CEO with Steven Bartlett',
+          'Galt nok',
         ],
       },
       {
